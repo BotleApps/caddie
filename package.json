@@ -56,7 +56,9 @@
     "zustand": "^5.1.0"
   },
   "dependencies": {
-    "better-sqlite3": "^13.2.0"
+    "@maplibre/maplibre-gl-leaflet": "^0.1.4",
+    "better-sqlite3": "^13.2.0",
+    "maplibre-gl": "^6.18.0"
   },
   "author": "Wayfinder",
   "build": {

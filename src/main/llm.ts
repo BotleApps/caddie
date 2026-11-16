@@ -77,7 +77,7 @@ export async function streamChat(messages: LlmMessage[], tools: ToolSpec[], onDe
   const c = config()
   if (!c.llmModel) throw new Error('No model selected. Open Settings, load models and pick a default.')
   return c.llmProvider === 'anthropic'
-    ? streamAnthropic(c.llmBaseUrl, c.key, c.llmModel, messages, tools, onDelta, signal)
+    ? streamAnthropic(c.llmBaseUrl, c.key, c.llmModel, c.llmMaxTokens, messages, tools, onDelta, signal)
     : streamOpenAI(c.llmBaseUrl, c.key, c.llmModel, messages, tools, onDelta, signal)
 }
 
@@ -88,10 +88,9 @@ async function* sse(res: Response): AsyncGenerator<Record<string, unknown>> {
   let buffer = ''
   for (;;) {
     const { done, value } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
+    buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
     const lines = buffer.split('\n')
-    buffer = lines.pop() ?? ''
+    buffer = done ? '' : (lines.pop() ?? '')
     for (const raw of lines) {
       const line = raw.trim()
       if (!line.startsWith('data:')) continue
@@ -103,6 +102,7 @@ async function* sse(res: Response): AsyncGenerator<Record<string, unknown>> {
         // ignore keep-alives and non-JSON noise
       }
     }
+    if (done) break
   }
 }
 
@@ -224,6 +224,7 @@ async function streamAnthropic(
   base: string,
   key: string,
   model: string,
+  maxTokens: number,
   messages: LlmMessage[],
   tools: ToolSpec[],
   onDelta: DeltaFn,
@@ -236,7 +237,7 @@ async function streamAnthropic(
     signal,
     body: JSON.stringify({
       model,
-      max_tokens: 8192,
+      max_tokens: maxTokens,
       stream: true,
       system,
       messages: converted,

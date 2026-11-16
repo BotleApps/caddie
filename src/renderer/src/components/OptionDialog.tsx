@@ -4,9 +4,12 @@ import { ChevronDown, ExternalLink, Globe, MapPin, Pencil, Plus, Sparkles, Trash
 import { CURRENCIES, formatMoney, KINDS, optionTotal, PRICE_UNITS, STATUSES } from '@shared/domain'
 import type { Item, OptionInput, OptionStatus, PriceUnit, Trip, TripOption } from '@shared/types'
 import { useTrip, useUi } from '@/lib/store'
+import { toast } from '@/lib/toast'
 import { useMode } from '@/lib/settings'
 import { Badge, Button, Dialog, Field, Input, MarkPill, Segmented, Select, Slider, Textarea } from './ui'
 import { Rating, SourceBadge } from './kind'
+import { BookButton } from './RichCards'
+import { BookingControl } from './BookingControl'
 
 type Form = Omit<OptionInput, 'pros' | 'cons' | 'details'> & {
   pros: string
@@ -45,6 +48,7 @@ function toForm(o: Partial<TripOption>): Form {
     notes: o.notes ?? '',
     pros: toLines(o.pros),
     cons: toLines(o.cons),
+    prepare: o.prepare ?? '',
     details: Object.entries(o.details ?? {})
   }
 }
@@ -67,7 +71,8 @@ const FIELD_LABELS: Record<string, string> = {
   cons: 'cons',
   notes: 'notes',
   details: 'details',
-  scores: 'scores'
+  scores: 'scores',
+  prepare: 'prepare'
 }
 
 function when(v?: string | null): string {
@@ -113,7 +118,6 @@ function DetailView({ option: o, item, trip, more, onToggleMore }: { option: Tri
             </Badge>
           )}
           {status && <Badge tone={o.status === 'booked' ? 'ocean' : 'neutral'}>{status.label}</Badge>}
-          {o.selected && <Badge tone="ink">In package</Badge>}
         </div>
         {o.source === 'ai' && (
           <p className="text-xs text-ink-500">{changed.length ? `You changed: ${changed.join(', ')}.` : 'Exactly as the assistant suggested it.'}</p>
@@ -160,6 +164,29 @@ function DetailView({ option: o, item, trip, more, onToggleMore }: { option: Tri
             <Sparkles className="size-3" /> Why the assistant recommends it
           </p>
           <p className="mt-1">{o.recommendReason}</p>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <BookButton option={o} />
+        <BookingControl option={o} className="min-w-0 flex-1" />
+      </div>
+
+      {o.prepare && (
+        <div>
+          <p className="text-[11px] font-medium tracking-wide text-ink-400 uppercase">What to prepare</p>
+          <ul className="mt-1 space-y-1 text-sm text-ink-800">
+            {o.prepare
+              .split('\n')
+              .map((l) => l.trim())
+              .filter(Boolean)
+              .map((l, i) => (
+                <li key={i} className="flex gap-1.5">
+                  <span className="text-ocean-600">•</span>
+                  {l}
+                </li>
+              ))}
+          </ul>
         </div>
       )}
 
@@ -321,16 +348,19 @@ export function OptionDialog() {
       const next = payload()
       for (const key of Object.keys(existing.details)) if (!(key in next.details!)) next.details![key] = ''
       await window.api.options.update(existing.id, next)
+      toast.success('Option saved', { text: next.title })
       setEditing(false)
       return
     }
     await window.api.options.create({ ...payload(), source: 'manual' })
+    toast.success('Option added', { text: payload().title })
     close()
   }
 
   async function remove(): Promise<void> {
     if (existing && confirm(`Delete “${existing.title}”?`)) {
       await window.api.options.remove(existing.id)
+      toast.info('Option deleted', { text: existing.title })
       close()
     }
   }
@@ -532,6 +562,9 @@ export function OptionDialog() {
         </Field>
         <Field label="Cons" hint="One per line" mark={mark('cons')} className="col-span-3">
           <Textarea value={form.cons} onChange={(e) => set('cons', e.target.value)} placeholder="Non-refundable" />
+        </Field>
+        <Field label="What to prepare" hint="One per line" mark={mark('prepare')} className="col-span-6">
+          <Textarea value={form.prepare ?? ''} onChange={(e) => set('prepare', e.target.value)} placeholder="Bring water shoes&#10;Book a slot by 8am" />
         </Field>
 
         <div className="col-span-6 flex flex-col gap-1.5">

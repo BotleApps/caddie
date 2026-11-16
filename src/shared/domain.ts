@@ -82,7 +82,36 @@ export function optionTotal(o: TripOption, trip: Trip): number | null {
     case 'per_person_per_night':
       return o.price * people * nights
     default:
-      return o.price
+      // A total that only covers some travellers (e.g. one fare) is scaled to the whole party.
+      return o.pricedFor && o.pricedFor > 0 ? (o.price * people) / o.pricedFor : o.price
+  }
+}
+
+/** "2 adults · 1 child" or "1 traveller". */
+export function partyLabel(trip: Trip): string {
+  const parts = [
+    trip.adults ? `${trip.adults} adult${trip.adults === 1 ? '' : 's'}` : '',
+    trip.children ? `${trip.children} child${trip.children === 1 ? '' : 'ren'}` : ''
+  ].filter(Boolean)
+  return parts.length ? parts.join(' · ') : '1 traveller'
+}
+
+/** How the shown price was reached, e.g. "₹2,400 per person × 3". */
+export function priceBasis(o: TripOption, trip: Trip): string {
+  if (o.price == null) return ''
+  const people = travellerCount(trip)
+  const nights = Math.max(1, nightsBetween(o.startAt ?? trip.startDate, o.endAt ?? trip.endDate) ?? 1)
+  const money = formatMoney(o.price, o.currency)
+  switch (o.priceUnit) {
+    case 'per_person':
+      return `${money} per person × ${people}`
+    case 'per_night':
+      return `${money} per night × ${nights} night${nights === 1 ? '' : 's'}`
+    case 'per_person_per_night':
+      return `${money} per person per night × ${people} × ${nights}`
+    default:
+      if (o.pricedFor && o.pricedFor > 0 && o.pricedFor !== people) return `${money} for ${o.pricedFor} scaled to ${people}`
+      return ''
   }
 }
 

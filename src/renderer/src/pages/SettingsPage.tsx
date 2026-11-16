@@ -6,6 +6,7 @@ import type { LlmProvider, ModelInfo, Settings, UiMode } from '@shared/types'
 import { TopBar } from '@/components/TopBar'
 import { Button, Card, Field, Input, Segmented, Select } from '@/components/ui'
 import { useSettings } from '@/lib/settings'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 const PRESETS: { label: string; provider: LlmProvider; url: string }[] = [
@@ -26,20 +27,20 @@ export default function SettingsPage() {
   const [apiKey, setApiKey] = useState('')
   const [models, setModels] = useState<ModelInfo[]>([])
   const [filter, setFilter] = useState('')
+  const [maxTokens, setMaxTokens] = useState('8192')
   const [conn, setConn] = useState<{ state: 'idle' | 'loading' | 'ok' | 'error'; message?: string }>({ state: 'idle' })
-  const [flash, setFlash] = useState<string | null>(null)
 
   useEffect(() => {
     void window.api.settings.get().then((s) => {
       setSettings(s)
       setProvider(s.llmProvider)
       setBaseUrl(s.llmBaseUrl)
+      setMaxTokens(String(s.llmMaxTokens))
     })
   }, [])
 
   const notify = (msg: string): void => {
-    setFlash(msg)
-    setTimeout(() => setFlash(null), 1800)
+    toast.success(msg)
   }
 
   const resetModels = (): void => {
@@ -50,9 +51,12 @@ export default function SettingsPage() {
   async function connect(): Promise<void> {
     setConn({ state: 'loading' })
     try {
+      const endpointChanged =
+        !settings || settings.llmProvider !== provider || settings.llmBaseUrl !== baseUrl.trim().replace(/\/+$/, '')
       const saved = await useSettings.getState().update({
         llmProvider: provider,
         llmBaseUrl: baseUrl,
+        ...(endpointChanged ? { llmModel: '' } : {}),
         ...(apiKey ? { llmApiKey: apiKey } : {})
       })
       setSettings(saved)
@@ -60,10 +64,23 @@ export default function SettingsPage() {
       const list = await window.api.settings.listModels()
       setModels(list)
       setConn({ state: 'ok', message: `Connected · ${list.length} model${list.length === 1 ? '' : 's'} available` })
-      if (list.length && !list.some((m) => m.id === saved.llmModel)) await chooseModel(list[0].id)
+      if (list.length && !list.some((m) => m.id === saved.llmModel))
+        setSettings(await useSettings.getState().update({ llmModel: list[0].id }))
     } catch (err) {
       setConn({ state: 'error', message: cleanError(err) })
     }
+  }
+
+  async function saveMaxTokens(): Promise<void> {
+    const n = Math.round(Number(maxTokens))
+    if (!Number.isFinite(n) || n <= 0) {
+      setMaxTokens(String(settings?.llmMaxTokens ?? 8192))
+      return
+    }
+    const saved = await useSettings.getState().update({ llmMaxTokens: n })
+    setSettings(saved)
+    setMaxTokens(String(saved.llmMaxTokens))
+    notify('Reply length saved')
   }
 
   async function chooseModel(id: string): Promise<void> {
@@ -94,11 +111,6 @@ export default function SettingsPage() {
               <h1 className="font-display text-3xl font-semibold">Settings</h1>
               <p className="mt-1 text-ink-500">All trip data stays on this Mac. Only assistant requests go to the endpoint you choose.</p>
             </div>
-            {flash && (
-              <span className="flex animate-fade-in items-center gap-1.5 text-sm text-ocean-700">
-                <Check className="size-4" /> {flash}
-              </span>
-            )}
           </div>
 
           <Card className="mt-8 p-6">
@@ -180,6 +192,19 @@ export default function SettingsPage() {
                     </Button>
                   )}
                 </div>
+              </Field>
+
+              <Field label="Max reply length (tokens)" hint="Upper limit for one assistant reply. Higher allows longer answers; 256 to 64000.">
+                <Input
+                  type="number"
+                  min={256}
+                  max={64000}
+                  step={256}
+                  value={maxTokens}
+                  onChange={(e) => setMaxTokens(e.target.value)}
+                  onBlur={() => void saveMaxTokens()}
+                  className="w-40"
+                />
               </Field>
 
               <div className="flex items-center gap-3">

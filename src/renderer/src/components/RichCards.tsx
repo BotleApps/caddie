@@ -1,10 +1,13 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowRight, BedDouble, Bus, CheckCircle2, Car, Clock, Compass, MapPin, Plane, Ship, Star, TrainFront, type LucideIcon } from 'lucide-react'
-import { formatMoney, nightsBetween, optionTotal, PRICE_UNITS } from '@shared/domain'
+import { ArrowRight, BedDouble, Bus, CheckCircle2, Car, Clock, Compass, ExternalLink, MapPin, Plane, Ship, Star, TrainFront, type LucideIcon } from 'lucide-react'
+import { formatMoney, nightsBetween, optionTotal, partyLabel, priceBasis } from '@shared/domain'
 import type { Item, Trip, TripOption } from '@shared/types'
 import { cn } from '@/lib/utils'
 import { RecommendedBadge, useRecommendation } from './Recommended'
 import { SourceBadge } from './kind'
+import { activityIcon } from './ActivityRow'
+import { Tip } from './ui'
+import { togglePackage } from '@/lib/actions'
 
 const MODE_ICON: Record<string, LucideIcon> = { flight: Plane, train: TrainFront, bus: Bus, car: Car, ferry: Ship }
 
@@ -33,12 +36,69 @@ const duration = (o: TripOption): string => {
   return m ? `${Math.floor(m / 60)}h${m % 60 ? ` ${String(Math.round(m % 60)).padStart(2, '0')}m` : ''}` : ''
 }
 
-const unitLabel = (o: TripOption): string => PRICE_UNITS.find((u) => u.key === o.priceUnit)?.label.toLowerCase() ?? ''
+/** Total with the party it covers and how it was reached. */
+function PriceLine({ option, trip, total }: { option: TripOption; trip: Trip; total: number | null }) {
+  const basis = [priceBasis(option, trip), `for ${partyLabel(trip)}`].filter(Boolean).join(' · ')
+  return (
+    <div className="min-w-0 text-right">
+      <p className="font-display text-xl font-bold tracking-tight text-ink-900 tabular-nums">{total === 0 ? 'Free' : formatMoney(total, option.currency)}</p>
+      <p className="text-[11px] text-ink-400">{basis}</p>
+    </div>
+  )
+}
+
+/** Opens the saved booking page, or a search for the option when no link was saved. */
+export function BookButton({ option, compact }: { option: TripOption; compact?: boolean }) {
+  const direct = /^https?:\/\//.test(option.url)
+  const query = [option.provider, option.title, option.location].filter(Boolean).join(' ')
+  const href = direct ? option.url : `https://www.google.com/search?q=${encodeURIComponent(query)}`
+  return (
+    <button
+      type="button"
+      aria-label={direct ? 'View and book' : 'Search to book'}
+      onClick={(e) => {
+        e.stopPropagation()
+        window.open(href, '_blank')
+      }}
+      onKeyDown={(e) => e.stopPropagation()}
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1 rounded-full bg-ocean-50 font-semibold text-ocean-700 transition hover:bg-ocean-100',
+        compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
+      )}
+    >
+      <ExternalLink className="size-3" /> {direct ? 'View & book' : 'Search to book'}
+    </button>
+  )
+}
+
+/** Star toggle for the package; the tooltip says what a click will do. */
+function PackageToggle({ option }: { option: TripOption }) {
+  const label = option.selected ? 'Remove from package' : 'Add to package'
+  return (
+    <Tip content={label}>
+      <button
+        type="button"
+        aria-label={label}
+        onClick={(e) => {
+          e.stopPropagation()
+          togglePackage(option)
+        }}
+        onKeyDown={(e) => e.stopPropagation()}
+        className={cn(
+          'flex size-8 shrink-0 items-center justify-center rounded-full bg-white shadow-card transition hover:scale-105',
+          option.selected ? 'text-sun-400' : 'text-ink-700'
+        )}
+      >
+        <Star className={cn('size-4', option.selected && 'fill-sun-400')} />
+      </button>
+    </Tip>
+  )
+}
 
 /** A photo when we have one, otherwise a tinted placeholder that still tells the kind apart. */
 function Hero({ option, kind, className, children }: { option: TripOption; kind: Item['kind']; className?: string; children?: ReactNode }) {
   const [broken, setBroken] = useState(false)
-  const Icon = kind === 'stay' ? BedDouble : Compass
+  const Icon = kind === 'stay' ? BedDouble : kind === 'activity' ? activityIcon(option) : Compass
   return (
     <div className={cn('relative overflow-hidden bg-gradient-to-br', tintFor(option, kind), className)}>
       {option.imageUrl && !broken ? (
@@ -71,9 +131,6 @@ function StatusPill({ option }: { option: TripOption }) {
         <CheckCircle2 className="size-3.5" /> Booked
       </span>
     )
-  if (option.selected)
-    return <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-ink-900 shadow-card">In package</span>
-  if (option.status === 'shortlist') return <span className="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-medium text-ink-700 shadow-card">Shortlist</span>
   return null
 }
 
@@ -83,8 +140,7 @@ function ChooseStar({ option, light }: { option: TripOption; light?: boolean }) 
       aria-label={option.selected ? 'Remove from package' : 'Add to package'}
       onClick={(e) => {
         e.stopPropagation()
-        if (option.selected) void window.api.options.update(option.id, { selected: false })
-        else void window.api.options.choose(option.id)
+        togglePackage(option)
       }}
       className={cn(
         'flex size-8 items-center justify-center rounded-full shadow-card transition hover:scale-105',
@@ -156,16 +212,11 @@ export function StayCard({ option, item, trip, onOpen }: { option: TripOption; i
             </div>
           </div>
         )}
-        <div className="mt-3 flex items-end justify-between">
-          <div>
-            {option.price != null && (
-              <p className="text-xs text-ink-500">
-                {formatMoney(option.price, option.currency)} <span className="text-ink-400">{unitLabel(option)}</span>
-              </p>
-            )}
-            <p className="font-display text-xl font-bold tracking-tight text-ink-900 tabular-nums">{formatMoney(total, option.currency)}</p>
-          </div>
-          {option.details.Confirmation && <span className="rounded-md bg-ocean-50 px-2 py-1 font-mono text-[11px] text-ocean-700">{option.details.Confirmation}</span>}
+        <div className="mt-3 flex items-end justify-between gap-2">
+          <PriceLine option={option} trip={trip} total={total} />
+        </div>
+        <div className="mt-2.5 flex items-center justify-between gap-2">
+          {option.details.Confirmation && <span className="truncate rounded-md bg-ocean-50 px-2 py-1 font-mono text-[11px] text-ocean-700">{option.details.Confirmation}</span>}
         </div>
         {option.pros.length > 0 && (
           <div className="mt-2.5 flex flex-wrap gap-1">
@@ -203,11 +254,6 @@ export function TransportCard({ option, item, trip, onOpen }: { option: TripOpti
             <span className="truncate">{option.provider || option.title}</span>
             {option.details.Flight && <span className="shrink-0 text-white/60">{option.details.Flight}</span>}
           </p>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {rec && <RecommendedBadge rec={rec} />}
-            <StatusBadge option={option} />
-            <ChooseStar option={option} light />
-          </div>
         </div>
         <div className="mt-4 flex items-center gap-3">
           <div className="min-w-0">
@@ -234,7 +280,7 @@ export function TransportCard({ option, item, trip, onOpen }: { option: TripOpti
         <div className="absolute -top-2.5 -right-2.5 size-5 rounded-full bg-sand-100 ring-1 ring-sand-200" />
         <div className="mx-4 border-t border-dashed border-sand-300" />
       </div>
-      <div className="flex items-end justify-between px-4 pt-3 pb-3.5">
+      <div className="flex items-end justify-between gap-3 px-4 pt-3 pb-3">
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-xs text-ink-500">
             <Clock className="size-3.5" /> {day(option.startAt ?? item.startDate) || 'Date open'}
@@ -242,13 +288,14 @@ export function TransportCard({ option, item, trip, onOpen }: { option: TripOpti
           {option.details.Baggage && <p className="mt-0.5 truncate text-[11px] text-ink-400">{option.details.Baggage}</p>}
           {ref && <p className="mt-1 inline-block rounded-md bg-ocean-50 px-2 py-0.5 font-mono text-[11px] text-ocean-700">{ref}</p>}
         </div>
-        <div className="text-right">
-          {option.price != null && option.priceUnit !== 'total' && (
-            <p className="text-[11px] text-ink-400">
-              {formatMoney(option.price, option.currency)} {unitLabel(option)}
-            </p>
-          )}
-          <p className="font-display text-xl font-bold tracking-tight text-ink-900 tabular-nums">{formatMoney(total, option.currency)}</p>
+        <PriceLine option={option} trip={trip} total={total} />
+      </div>
+      <div className="flex items-center gap-1.5 border-t border-sand-200 px-4 py-2.5">
+        {rec && <RecommendedBadge rec={rec} />}
+        <StatusPill option={option} />
+        <SourceBadge option={option} compact />
+        <div className="ml-auto">
+          <PackageToggle option={option} />
         </div>
       </div>
     </div>
@@ -291,10 +338,9 @@ export function ActivityCard({ option, item, trip, onOpen }: { option: TripOptio
           )}
           {option.location && <span className="truncate">{option.location}</span>}
         </p>
-        <p className="mt-2.5 font-display text-lg font-bold tracking-tight text-ink-900 tabular-nums">
-          {total === 0 ? 'Free' : formatMoney(total, option.currency)}
-          {option.priceUnit === 'per_person' && option.price != null && <span className="ml-1.5 text-[11px] font-normal text-ink-400">{formatMoney(option.price, option.currency)} / person</span>}
-        </p>
+        <div className="mt-2.5 flex items-end justify-between gap-2">
+          <PriceLine option={option} trip={trip} total={total} />
+        </div>
       </div>
     </div>
   )

@@ -3,6 +3,7 @@ import type { Item, ItemInput, ItemKind } from '@shared/types'
 import { KINDS } from '@shared/domain'
 import { sortedStops } from '@shared/route'
 import { useTrip } from '@/lib/store'
+import { toast } from '@/lib/toast'
 import { Button, Dialog, Field, Input, Select, Textarea } from './ui'
 
 const empty = (kind: ItemKind, stopId: string | null = null): ItemInput => ({
@@ -74,12 +75,14 @@ export function ItemDialog({
     const input = { ...form, title: form.title?.trim() || 'Untitled' }
     if (item) await window.api.items.update(item.id, input)
     else await window.api.items.create(tripId, input)
+    toast.success(item ? 'Item saved' : 'Item added', { text: input.title })
     onOpenChange(false)
   }
 
   async function remove(): Promise<void> {
     if (item && confirm(`Remove “${item.title}” and all its options?`)) {
       await window.api.items.remove(item.id)
+      toast.info('Item deleted', { text: item.title })
       onOpenChange(false)
     }
   }

@@ -71,8 +71,8 @@ export function initDb(file: string): void {
 
 // Rows saved before stops, legs and photos existed lack these fields.
 const ITEM_DEFAULTS: Partial<Item> = { stopId: null, startDate: null, endDate: null, from: '', to: '' }
-const OPTION_DEFAULTS: Partial<TripOption> = { mode: null, imageUrl: '', lat: null, lng: null, recommendRank: null, recommendReason: '', edited: [] }
-const normTrip = (t: Trip): Trip => ({ ...t, stops: t.stops ?? [], dayNotes: t.dayNotes ?? {}, budgetPlan: t.budgetPlan ?? null })
+const OPTION_DEFAULTS: Partial<TripOption> = { mode: null, imageUrl: '', lat: null, lng: null, recommendRank: null, recommendReason: '', edited: [], prepare: '', cancellable: null, cancelBy: null }
+const normTrip = (t: Trip): Trip => ({ ...t, origin: t.origin ?? '', stops: t.stops ?? [], dayNotes: t.dayNotes ?? {}, budgetPlan: t.budgetPlan ?? null })
 const normItem = (i: Item): Item => ({ ...ITEM_DEFAULTS, ...i })
 const normOption = (o: TripOption): TripOption => ({ ...OPTION_DEFAULTS, ...o })
 
@@ -103,6 +103,7 @@ export function createTrip(input: TripInput, itemSeeds: ItemInput[] = []): Trip 
   const trip: Trip = {
     name: 'New trip',
     destinations: [],
+    origin: '',
     startDate: null,
     endDate: null,
     adults: 2,
@@ -285,6 +286,9 @@ export function createOption(input: OptionInput): TripOption {
     recommendRank: null,
     recommendReason: '',
     edited: [],
+    prepare: '',
+    cancellable: null,
+    cancelBy: null,
     ...input,
     id: randomUUID(),
     tripId: item.tripId,
@@ -307,7 +311,7 @@ function writeOption(o: TripOption): void {
 }
 
 /** Content fields whose user changes are tracked; status, package pick and AI ranking are not. */
-const TRACKED_FIELDS = ['title', 'provider', 'url', 'price', 'currency', 'priceUnit', 'rating', 'reviewCount', 'location', 'mode', 'imageUrl', 'startAt', 'endAt', 'pros', 'cons', 'notes', 'details', 'scores'] as const
+const TRACKED_FIELDS = ['title', 'provider', 'url', 'price', 'currency', 'priceUnit', 'rating', 'reviewCount', 'location', 'mode', 'imageUrl', 'startAt', 'endAt', 'pros', 'cons', 'notes', 'details', 'scores', 'prepare'] as const
 
 /** `by` tells who is changing it: the user (through the UI) or the assistant. */
 export function updateOption(id: string, patch: Partial<OptionInput>, by: 'user' | 'ai' = 'ai'): TripOption {
@@ -468,11 +472,14 @@ function putSetting(key: string, value: string | null): void {
   else db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value)
 }
 
+const clampTokens = (n: number): number => (Number.isFinite(n) && n > 0 ? Math.min(64000, Math.max(256, Math.round(n))) : 8192)
+
 export function getSettings(): Settings {
   return {
     llmProvider: getSetting('llmProvider') === 'anthropic' ? 'anthropic' : 'openai',
     llmBaseUrl: getSetting('llmBaseUrl') ?? 'http://localhost:11434/v1',
     llmModel: getSetting('llmModel') ?? '',
+    llmMaxTokens: clampTokens(Number(getSetting('llmMaxTokens') ?? 8192)),
     apiKeySet: readApiKey() !== null,
     aiConfigured: !!getSetting('llmModel'),
     uiMode: (['ai', 'classic'] as const).find((m) => m === getSetting('uiMode')) ?? 'auto',
@@ -502,6 +509,7 @@ export function setSettings(input: SettingsInput): Settings {
   if (input.uiMode !== undefined) putSetting('uiMode', input.uiMode)
   if (input.llmBaseUrl !== undefined) putSetting('llmBaseUrl', input.llmBaseUrl.trim().replace(/\/+$/, ''))
   if (input.llmModel !== undefined) putSetting('llmModel', input.llmModel.trim())
+  if (input.llmMaxTokens !== undefined) putSetting('llmMaxTokens', String(clampTokens(input.llmMaxTokens)))
   if (input.defaultCurrency !== undefined) putSetting('defaultCurrency', input.defaultCurrency)
   if (input.llmApiKey !== undefined) {
     const key = input.llmApiKey.trim()

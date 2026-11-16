@@ -80,6 +80,7 @@ flowchart LR
 | `src/shared/route.ts` | Stop ordering, transport classification (arrival, transfer, departure), plan issue detection |
 | `src/shared/package.ts` | Package summary: legs, nights covered, activities, line status, chronological sorting |
 | `src/shared/itinerary.ts` | Places package options onto calendar days |
+| `src/shared/overlap.ts` | Time windows for options and the clash check used to block overlapping bookings |
 | `src/shared/recommend.ts` | Turns the assistant's `recommendRank` into capped picks per need |
 | `src/renderer/src/App.tsx` | Route table |
 | `src/renderer/src/lib/store.ts` | `useTrip` (trip data) and `useUi` (UI state) Zustand stores |
@@ -106,7 +107,7 @@ erDiagram
 - **Trip**: basics (dates, travellers, destinations, budget, preferences), a `budgetPlan` (soft min-max ranges for travel, stays and activities; food and shopping are deliberately outside it), scoring `weights` per criterion, day notes and the embedded `stops` array.
 - **Stop**: a base where travellers stay, stored inside the trip record.
 - **Item (need)**: a slot in the package. `kind` is `transport`, `stay` or `activity`. Has a title, requirements, optional `stopId`, dates, and `from`/`to` for transport legs.
-- **Option**: a candidate for a need. Price with unit (`total`, `per_person`, `per_night`, `per_person_per_night`), currency, rating (0–5), reviews, location, coordinates, `startAt`/`endAt`, pros, cons, notes, `scores` (location, comfort, flexibility, 0–10), `status` (including `rejected`), `selected` (the package choice), `recommendRank` and `recommendReason`.
+- **Option**: a candidate for a need. Price with unit (`total`, `per_person`, `per_night`, `per_person_per_night`), currency, rating (0–5), reviews, location, coordinates, `startAt`/`endAt`, pros, cons, notes, `scores` (location, comfort, flexibility, 0–10), `status` (including `rejected`), `selected` (the package choice), `recommendRank` and `recommendReason`. Also `prepare` (lines of what to bring or book in advance), and `cancellable` and `cancelBy` (booking cancellation terms, see 4.6).
 - **Message**: a chat entry with role (`user`, `assistant`, `tool`), content, attachments, the `replies` offered after an assistant turn and, when the assistant is waiting on a decision, a `choice` (`ChoiceRequest`).
 
 ### 4.2 Storage schema
@@ -148,6 +149,13 @@ The assistant marks picks with `recommendRank` (1 = best). The cap depends on ho
 | 7 or more | 3 |
 
 Needs with a single option show no recommendation.
+
+### 4.6 Booking and overlaps (`src/shared/overlap.ts`, `BookingControl.tsx`)
+
+- Booking sets `status: 'booked'` with `cancellable` (`true`, `false`, or `null` for unknown) and `cancelBy` (a date, only when cancellable). Moving an option to any other status clears both. Passing an option also clears `selected`.
+- `windowOf` gives an option a time window only when `startAt` includes a time. A missing or invalid end defaults to one hour after the start. Date-only options have no window and never clash.
+- `clashFor` returns the first other option that is chosen or booked and overlaps in time. Stays are ignored, since they span nights.
+- The renderer checks this in the status control, the "Mark booked" action, the activity time inputs and the day **Book all** action. The day action skips clashing options and reports them. Assistant tool updates do not run this check, so the assistant can still create an overlap.
 
 ## 5. IPC contract
 

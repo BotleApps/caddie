@@ -1,8 +1,9 @@
 import { MapPin, Sparkles, Star } from 'lucide-react'
-import { formatMoney, optionTotal } from '@shared/domain'
+import { formatMoney, optionTotal, partyLabel, priceBasis } from '@shared/domain'
 import type { Item, Trip, TripOption } from '@shared/types'
 import { KindIcon, Rating } from './kind'
 import { Tip } from './ui'
+import { togglePackage } from '@/lib/actions'
 import { cn } from '@/lib/utils'
 
 export function OptionCard({
@@ -46,8 +47,7 @@ export function OptionCard({
           <button
             onClick={(e) => {
               e.stopPropagation()
-              if (option.selected) void window.api.options.update(option.id, { selected: false })
-              else void window.api.options.choose(option.id)
+              togglePackage(option)
             }}
             onPointerDown={(e) => e.stopPropagation()}
             className={cn(
@@ -61,9 +61,10 @@ export function OptionCard({
         </Tip>
       </div>
       <div className="mt-2.5 flex items-center justify-between gap-2">
-        <span className="text-[15px] font-semibold tracking-tight text-ink-900 tabular-nums">
-          {formatMoney(total, option.currency)}
-        </span>
+        <div className="min-w-0">
+          <span className="text-[15px] font-semibold tracking-tight text-ink-900 tabular-nums">{formatMoney(total, option.currency)}</span>
+          <p className="truncate text-[11px] text-ink-400">{[priceBasis(option, trip), `for ${partyLabel(trip)}`].filter(Boolean).join(' · ')}</p>
+        </div>
         <Rating value={option.rating} count={compact ? undefined : option.reviewCount} />
       </div>
       {(option.location || option.source === 'ai') && (

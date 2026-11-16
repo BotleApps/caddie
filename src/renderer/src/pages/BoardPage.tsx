@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react'
 import { KINDS, STATUSES } from '@shared/domain'
 import type { ItemKind, OptionStatus, TripOption } from '@shared/types'
 import { useTrip, useUi } from '@/lib/store'
+import { updateStatus } from '@/lib/actions'
 import { OptionCard } from '@/components/OptionCard'
 import { KIND_STYLE } from '@/components/kind'
 import { Button, Segmented, Select } from '@/components/ui'
@@ -82,7 +83,7 @@ export default function BoardPage() {
     const option = options.find((o) => o.id === e.active.id)
     if (!status || !option || option.status === status) return
     patchOptionLocal(option.id, { status })
-    void window.api.options.update(option.id, { status })
+    updateStatus(option, status)
   }
 
   return (

@@ -6,6 +6,7 @@ import { CRITERIA, findPrompt, formatMoney, KINDS, optionTotal, PRICE_UNITS, sco
 import type { CriterionKey, ItemKind, OptionStatus, ScoreWeights, TripOption } from '@shared/types'
 import { sortItemsChrono } from '@shared/package'
 import { useTrip, useUi } from '@/lib/store'
+import { togglePackage, updateStatus } from '@/lib/actions'
 import { useMode } from '@/lib/settings'
 import { RecommendedBadge, useRecommendations } from '@/components/Recommended'
 import { KIND_STYLE, KindIcon, Rating, ScoreRing } from '@/components/kind'
@@ -423,14 +424,12 @@ export default function ComparePage() {
                             </div>
                           </div>
                           <div className="mt-3 flex items-center gap-1.5">
-                            <StatusMenu value={o.status} onChange={(status) => void window.api.options.update(o.id, { status })} />
+                            <StatusMenu value={o.status} onChange={(status) => updateStatus(o, status)} />
                             <Button
                               size="sm"
                               variant={o.selected ? 'primary' : 'outline'}
                               className="h-8 min-w-0 flex-1 px-2.5 text-xs"
-                              onClick={() =>
-                                o.selected ? void window.api.options.update(o.id, { selected: false }) : void window.api.options.choose(o.id)
-                              }
+                              onClick={() => togglePackage(o)}
                             >
                               <Star className={cn('size-3.5', o.selected && 'fill-current')} />
                               {o.selected ? 'In package' : 'Choose'}

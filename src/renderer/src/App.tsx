@@ -13,6 +13,7 @@ import MapPage from '@/pages/MapPage'
 import BrowsePage from '@/pages/BrowsePage'
 import { useSettings } from '@/lib/settings'
 import { AskCue } from '@/components/AskCue'
+import { Toaster } from '@/components/Toaster'
 
 export default function App() {
   const load = useSettings((s) => s.load)
@@ -38,6 +39,7 @@ export default function App() {
         </Routes>
       </HashRouter>
       <AskCue />
+      <Toaster />
     </TooltipPrimitive.Provider>
   )
 }

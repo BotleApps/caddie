@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import { maplibreGL } from '@maplibre/maplibre-gl-leaflet'
+import { setWorkerUrl } from 'maplibre-gl'
+import mapWorkerSource from 'maplibre-gl/dist/maplibre-gl-worker.mjs?raw'
 import { Loader2, LocateFixed, MapPinOff } from 'lucide-react'
 import { formatMoney, optionTotal } from '@shared/domain'
 import { chosenOption, legEnds } from '@shared/route'
@@ -25,6 +29,27 @@ function pin(kind: ItemKind, chosen: boolean, active: boolean, shortlisted: bool
     html: `<div style="width:${size}px;height:${size}px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${PIN_COLOR[kind]};border:2px solid #fff;box-shadow:${ring}0 3px 8px rgba(0,0,0,.3);opacity:${opacity}"></div>`
   })
 }
+
+const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
+
+// The packaged page is file://, where MapLibre cannot resolve its own worker; load it from a blob.
+setWorkerUrl(URL.createObjectURL(new Blob([mapWorkerSource], { type: 'text/javascript' })))
+
+/** Tile attribute for the English name, then the style's own English key, then the local name. */
+const ENGLISH_NAME = ['coalesce', ['get', 'name:en'], ['get', 'name_en'], ['get', 'name']]
+
+const fetchStyle = (): Promise<unknown> =>
+  fetch(STYLE_URL)
+    .then((r) => r.json())
+    .then((style) => {
+      for (const layer of style.layers ?? []) {
+        const field = layer.layout?.['text-field']
+        if (field === undefined) continue
+        if (typeof field === 'string') layer.layout['text-field'] = field.replace(/\{name:nonlatin\}\n?/g, '').replace(/\{name(:latin|_en)?\}/g, '{name:en}')
+        else if (JSON.stringify(field).includes('"name')) layer.layout['text-field'] = ENGLISH_NAME
+      }
+      return style
+    })
 
 const inScope = (o: TripOption, scope: Scope): boolean =>
   scope === 'all' ? o.status !== 'rejected' : scope === 'shortlist' ? o.selected || o.status === 'booked' || o.status === 'shortlist' : o.selected || o.status === 'booked'
@@ -59,10 +84,9 @@ export default function MapPage() {
     if (!mapEl.current || map.current) return
     const m = L.map(mapEl.current, { zoomControl: false, attributionControl: true }).setView([20, 78], 4)
     L.control.zoom({ position: 'bottomright' }).addTo(m)
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-    }).addTo(m)
+    void fetchStyle().then((style) => {
+      if (map.current === m) maplibreGL({ style: style as never }).addTo(m)
+    })
     layer.current = L.layerGroup().addTo(m)
     map.current = m
     return () => {

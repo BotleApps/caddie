@@ -4,6 +4,7 @@ import { nightsBetween } from '@shared/domain'
 import { sortedStops } from '@shared/route'
 import type { Stop } from '@shared/types'
 import { Button, Dialog, Field, Input, Textarea } from './ui'
+import { toast } from '@/lib/toast'
 
 /** Add or edit a stop: a base where the trip sleeps for a run of nights. */
 export function StopDialog({
@@ -41,12 +42,14 @@ export function StopDialog({
     const input = { name: form.name.trim() || 'New stop', startDate: form.startDate || null, endDate: form.endDate || null, notes: form.notes }
     if (stop) await window.api.stops.update(tripId, stop.id, input)
     else await window.api.stops.create(tripId, input)
+    toast.success(stop ? 'Stop saved' : 'Stop added', { text: input.name })
     onOpenChange(false)
   }
 
   async function remove(): Promise<void> {
     if (stop && confirm(`Remove the stop “${stop.name}”? Its stays and activities stay in the plan.`)) {
       await window.api.stops.remove(tripId, stop.id)
+      toast.info('Stop removed', { text: stop.name })
       onOpenChange(false)
     }
   }

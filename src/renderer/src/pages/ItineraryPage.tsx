@@ -1,38 +1,57 @@
-import { useEffect, useState } from 'react'
-import { ArrowRight, BedDouble, CalendarClock, CalendarPlus, LogIn, LogOut, Sparkles } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowRight, BedDouble, CalendarClock, CalendarPlus, ListChecks, LogIn, LogOut, Plus, Sparkles } from 'lucide-react'
 import { formatMoney, optionTotal } from '@shared/domain'
 import { buildItinerary, formatDay, packageOptions, type DayPlan } from '@shared/itinerary'
-import type { Trip } from '@shared/types'
+import { clashFor } from '@shared/overlap'
+import { MEAL_SLOTS, mealOf, mealTiming } from '@shared/meals'
+import type { TripOption } from '@shared/types'
 import { useTrip, useUi } from '@/lib/store'
+import { toast } from '@/lib/toast'
 import { useMode } from '@/lib/settings'
 import { KindIcon } from '@/components/kind'
+import { ActivityRow } from '@/components/ActivityRow'
+import { DayNotes } from '@/components/DayNotes'
+import { AddActivity, type ActivityPreset } from '@/components/AddActivity'
 import { Button, Card, Segmented, Select } from '@/components/ui'
 import { cn } from '@/lib/utils'
-
-function DayNotes({ trip, day }: { trip: Trip; day: DayPlan }) {
-  const [value, setValue] = useState(day.notes)
-  useEffect(() => setValue(day.notes), [day.notes])
-  return (
-    <textarea
-      value={value}
-      onChange={(e) => setValue(e.target.value)}
-      onBlur={() => value !== day.notes && void window.api.trips.update(trip.id, { dayNotes: { [day.date]: value } })}
-      rows={Math.max(2, value.split('\n').length)}
-      placeholder="Plan for the day — morning, lunch spot, sunset…"
-      className="w-full resize-none rounded-lg border border-transparent bg-sand-100/60 px-3 py-2 text-sm leading-relaxed text-ink-700 placeholder:text-ink-400 hover:border-sand-200 focus:border-ocean-500 focus:bg-white focus:outline-none"
-    />
-  )
-}
 
 export default function ItineraryPage() {
   const { trip, items, options } = useTrip()
   const { editOption, askAssistant } = useUi()
   const { ai } = useMode()
   const [scope, setScope] = useState<'package' | 'shortlist'>('package')
+  const [bookNote, setBookNote] = useState<Record<string, string>>({})
+  const [adding, setAdding] = useState<string | null>(null)
+  const [preset, setPreset] = useState<ActivityPreset | null>(null)
   if (!trip) return null
 
   const included = packageOptions(options, scope === 'shortlist')
   const { days, unscheduled } = buildItinerary(trip, items, included)
+
+  /** Books the day's chosen activities in order, skipping any that overlap one already booked. */
+  function bookDay(day: DayPlan): void {
+    let pool: TripOption[] = options
+    const booked: string[] = []
+    const skipped: string[] = []
+    for (const e of day.events) {
+      if (e.kind !== 'event' || !e.option.selected || e.option.status === 'booked') continue
+      const clash = clashFor(e.option, pool, items)
+      if (clash) {
+        skipped.push(`${e.option.title} (overlaps ${clash.title})`)
+        continue
+      }
+      pool = pool.map((o): TripOption => (o.id === e.option.id ? { ...o, status: 'booked' } : o))
+      booked.push(e.option.id)
+    }
+    booked.forEach((id) => void window.api.options.update(id, { status: 'booked' }))
+    if (booked.length) toast.success(`Booked ${booked.length} option${booked.length === 1 ? '' : 's'}`)
+    const parts = [`Booked ${booked.length}`]
+    if (skipped.length) parts.push(`skipped ${skipped.length}: ${skipped.join('; ')}`)
+    setBookNote((n) => ({ ...n, [day.date]: parts.join(', ') }))
+  }
+
+  const pendingOf = (day: DayPlan): number =>
+    day.events.filter((e) => e.kind === 'event' && e.option.selected && e.option.status !== 'booked').length
 
   function schedule(optionId: string, date: string): void {
     const o = options.find((x) => x.id === optionId)
@@ -58,16 +77,16 @@ export default function ItineraryPage() {
               { value: 'shortlist', label: '+ Shortlist' }
             ]}
           />
-          {ai && (
-            <Button
-              variant="primary"
-              size="sm"
-              className="ml-auto"
-              onClick={() => askAssistant('Plan the days.')}
-            >
-              <Sparkles /> Plan days with AI
-            </Button>
-          )}
+          <Button
+            variant="primary"
+            size="sm"
+            className="ml-auto"
+            disabled={!ai}
+            title={ai ? undefined : 'Connect an AI model in Settings to plan with AI'}
+            onClick={() => askAssistant('Plan the days.')}
+          >
+            <Sparkles /> Plan days with AI
+          </Button>
         </div>
 
         {days.length === 0 ? (
@@ -108,10 +127,79 @@ export default function ItineraryPage() {
                   {day.stop && !day.movingFrom && day.index === 0 && (
                     <p className="mb-2 text-xs text-ink-400">Arrive in {day.stop.name}</p>
                   )}
+                  {(pendingOf(day) > 0 || bookNote[day.date]) && (
+                    <div className="mb-1 flex items-center justify-end gap-3">
+                      {bookNote[day.date] && <span className="text-xs text-ink-500">{bookNote[day.date]}</span>}
+                      {pendingOf(day) > 0 && (
+                        <Button variant="outline" size="sm" onClick={() => bookDay(day)}>
+                          <ListChecks /> Book all ({pendingOf(day)})
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                  <div className="mb-2 flex items-center justify-end gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setPreset(null)
+                        setAdding(adding === day.date ? null : day.date)
+                      }}
+                    >
+                      <Plus /> Add activity
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={!ai}
+                      title={ai ? undefined : 'Connect an AI model in Settings to plan with AI'}
+                      onClick={() => askAssistant(`Plan the activities for ${day.date}.`)}
+                    >
+                      <Sparkles /> Suggest with AI
+                    </Button>
+                  </div>
+                  <div className="mb-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+                    {MEAL_SLOTS.map(({ kind, label, at }) => {
+                      const hit = day.events.find((e) => e.kind === 'event' && mealOf(e.option.title) === kind)
+                      if (!hit)
+                        return (
+                          <button
+                            key={kind}
+                            type="button"
+                            onClick={() => {
+                              setPreset({ title: label, start: at[0], end: at[1] })
+                              setAdding(day.date)
+                            }}
+                            className="rounded-xl border border-dashed border-coral-500/50 px-2.5 py-2 text-left text-xs text-coral-600 transition hover:bg-coral-50"
+                          >
+                            No {label.toLowerCase()} · add
+                          </button>
+                        )
+                      const note = mealTiming(kind, hit.time)
+                      return (
+                        <div
+                          key={kind}
+                          className={cn('rounded-xl px-2.5 py-2 text-xs ring-1', note ? 'bg-sun-50 ring-sun-100' : 'bg-ocean-50/60 ring-ocean-100')}
+                        >
+                          <p className="font-semibold text-ink-900">
+                            {label}
+                            {hit.time && <span className="ml-1 font-normal text-ink-500 tabular-nums">{hit.time}</span>}
+                          </p>
+                          <p className={cn('truncate', note ? 'font-semibold text-sun-600' : 'text-ink-500')}>{note ?? hit.option.title}</p>
+                        </div>
+                      )
+                    })}
+                  </div>
+                  {adding === day.date && (
+                    <AddActivity key={`${day.date}-${preset?.title ?? 'new'}`} trip={trip} day={day} preset={preset ?? undefined} onDone={() => setAdding(null)} />
+                  )}
                   {day.events.length > 0 && (
                     <ul className="mb-3 space-y-1.5">
                       {day.events.map((e) => (
                         <li key={`${e.option.id}-${e.kind}`}>
+                          {e.kind === 'event' ? (
+                            <ActivityRow event={e} date={day.date} trip={trip} />
+                          ) : (
                           <button
                             onClick={() => editOption(e.option.id)}
                             className={cn(
@@ -138,6 +226,7 @@ export default function ItineraryPage() {
                               <span className="text-xs text-ink-500 tabular-nums">{formatMoney(optionTotal(e.option, trip), e.option.currency)}</span>
                             )}
                           </button>
+                          )}
                         </li>
                       ))}
                     </ul>

@@ -6,6 +6,7 @@ import type { Trip } from '@shared/types'
 import { TopBar } from '@/components/TopBar'
 import { TripDialog } from '@/components/TripDialog'
 import { Button, Card } from '@/components/ui'
+import { toast } from '@/lib/toast'
 import { useMode, useSettings } from '@/lib/settings'
 import { useTrip, useUi } from '@/lib/store'
 
@@ -29,7 +30,10 @@ function useTrips(): { trips: Trip[] | null; remove: (t: Trip) => Promise<void> 
   return {
     trips,
     remove: async (t) => {
-      if (confirm(`Delete “${t.name}” and all its options?`)) await window.api.trips.remove(t.id)
+      if (confirm(`Delete “${t.name}” and all its options?`)) {
+        await window.api.trips.remove(t.id)
+        toast.info('Trip deleted', { text: t.name })
+      }
     }
   }
 }
@@ -48,6 +52,7 @@ export default function HomePage() {
       defaultCurrency={currency}
       onSubmit={async (input, seeds) => {
         const trip = await window.api.trips.create(input, seeds)
+        toast.success('Trip created', { text: trip.name })
         navigate(`/trip/${trip.id}`)
       }}
     />

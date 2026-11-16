@@ -96,6 +96,9 @@ export function TripDialog({ open, onOpenChange, trip, defaultCurrency = 'INR', 
         <Field label="Where to?" hint="Comma separated, e.g. Goa, Gokarna" className="col-span-2">
           <Input autoFocus value={destText} onChange={(e) => setDestText(e.target.value)} placeholder="Destinations" />
         </Field>
+        <Field label="Travelling from" hint="Home city or airport" className="col-span-2">
+          <Input value={form.origin ?? ''} onChange={(e) => set('origin', e.target.value)} placeholder="City or airport" />
+        </Field>
         <Field label="Trip name" className="col-span-2">
           <Input
             value={form.name ?? ''}

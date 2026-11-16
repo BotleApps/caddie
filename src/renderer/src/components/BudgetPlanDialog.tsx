@@ -3,6 +3,7 @@ import { Sparkles } from 'lucide-react'
 import { CURRENCIES, defaultBudgetPlan, formatMoney } from '@shared/domain'
 import type { BudgetPlan, ItemKind } from '@shared/types'
 import { useTrip, useUi } from '@/lib/store'
+import { toast } from '@/lib/toast'
 import { useMode } from '@/lib/settings'
 import { cn } from '@/lib/utils'
 import { Button, Dialog, Field, Input, Select } from './ui'
@@ -65,6 +66,7 @@ export function BudgetPlanDialog() {
     await useTrip.getState().refresh()
     setSaving(false)
     closeBudgetDialog()
+    toast.success('Budget saved')
     if (then) askAssistant(then)
   }
 

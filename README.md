@@ -7,6 +7,7 @@ A local-first macOS app for planning trips with an AI assistant. Plan a whole pa
 - **AI-first chat** that reads and edits your plan through tools. It never books or pays.
 - **Package card** showing what is chosen, what is still missing, and the total cost.
 - **Compare, budget, itinerary, map and PDF export** for the finished plan.
+- **Booking record** with cancellation terms, and a guard that stops chosen or booked activities from overlapping in time.
 - **Research browser** shared with the assistant. Logins persist between sessions.
 - **Attachments**: PDFs and screenshots of confirmations are read and turned into booked options.
 - **Classic mode** with forms, a board and tables, for planning without AI.
@@ -51,7 +52,7 @@ The first launch under the Wayfinder name may ask for macOS keychain access agai
 - **Trip**: destinations, dates, travellers, budget, preferences and scoring weights.
 - **Stops**: the places you stay, in order, with check-in and check-out dates.
 - **Needs**: the slots in the package, such as a stay per stop, the transport legs, and activities.
-- **Options**: candidates for a need, with price, rating, location, pros and cons. Each option moves from Ideas to Shortlist to Booked or Passed. The chosen option counts towards the package total.
+- **Options**: candidates for a need, with price, rating, location, pros and cons. Each option moves from Ideas to Shortlist to Booked or Passed. The chosen option counts towards the package total. Booking records whether the option can be cancelled and until when. Chosen or booked activities and transport cannot overlap in time; if they would, change the start or end time.
 - **Package card**: at the top of the Trip view. It shows which parts are chosen, which are open, and what the package costs. Gaps show Plan and Add buttons, and plan checks flag problems such as nights without a stay.
 
 ### Views
@@ -61,7 +62,7 @@ The first launch under the Wayfinder name may ask for macOS keychain access agai
 - **Board**: drag-and-drop kanban of options.
 - **Compare**: side-by-side table with weighted scoring. The best value in each row is highlighted.
 - **Budget**: totals per kind, per person and per day, with a projected range for undecided needs.
-- **Itinerary**: day-by-day timeline with notes for each day.
+- **Itinerary**: day-by-day timeline. Activities show a category icon, their notes, editable start and end times, a "What to prepare" list and a comparison link. Each day has **Add activity** (title, times, place and prep list; saved as a chosen package item) and **Suggest with AI** (plans that day's activities). **Plan days with AI** plans the whole trip. The AI actions need a model configured in Settings. Each day has a **Book all** action that books the chosen items and skips any that overlap. Day notes hold the day's summary, show three lines by default and support `#` headings, `-` bullets and `**bold**`.
 - **Map**: OpenStreetMap with a route through the package. Places are geocoded with Nominatim and cached.
 - **Browse**: the research browser, which you and the assistant share. Log in yourself, then save or extract options from any page.
 - **Export PDF**: a printable itinerary with the route, package and option details.

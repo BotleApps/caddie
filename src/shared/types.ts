@@ -31,6 +31,8 @@ export interface Trip {
   id: string
   name: string
   destinations: string[]
+  /** Where the travellers start from, e.g. the home city. Empty until known. */
+  origin: string
   startDate: string | null
   endDate: string | null
   adults: number
@@ -78,6 +80,8 @@ export interface TripOption {
   price: number | null
   currency: string
   priceUnit: PriceUnit
+  /** With priceUnit "total": how many travellers the price covers (1 for a single fare). Null = whole party. */
+  pricedFor?: number | null
   rating: number | null
   reviewCount: number | null
   location: string
@@ -103,6 +107,12 @@ export interface TripOption {
   recommendRank: number | null
   /** Why the assistant recommends it, for this trip. */
   recommendReason: string
+  /** What to bring or prepare, one item per line. */
+  prepare: string
+  /** Set when booked: whether it can be cancelled (null = unknown). */
+  cancellable: boolean | null
+  /** Set when booked: last date it can be cancelled, YYYY-MM-DD. */
+  cancelBy: string | null
   createdAt: string
   updatedAt: string
 }
@@ -204,6 +214,7 @@ export interface Settings {
   llmProvider: LlmProvider
   llmBaseUrl: string
   llmModel: string
+  llmMaxTokens: number
   apiKeySet: boolean
   /** True once a base URL and default model have been saved. */
   aiConfigured: boolean
@@ -216,6 +227,7 @@ export interface SettingsInput {
   uiMode?: UiMode
   llmBaseUrl?: string
   llmModel?: string
+  llmMaxTokens?: number
   /** Empty string clears the key; undefined keeps it. */
   llmApiKey?: string
   defaultCurrency?: string

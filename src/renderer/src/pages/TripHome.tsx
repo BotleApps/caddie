@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle,
@@ -7,6 +7,7 @@ import {
   BedDouble,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
   Compass,
   Home,
   MapPin,
@@ -31,6 +32,7 @@ import { useMode } from '@/lib/settings'
 import { useTrip, useUi } from '@/lib/store'
 import { ItemDialog } from '@/components/ItemDialog'
 import { KindIcon } from '@/components/kind'
+import { activityIcon } from '@/components/ActivityRow'
 import { PackageCard } from '@/components/PackageCard'
 import { BudgetSplit } from '@/components/BudgetSplit'
 import { useRecommendations } from '@/components/Recommended'
@@ -69,16 +71,30 @@ interface Ctx {
 function Need({ item, ctx, label }: { item: Item; ctx: Ctx; label?: string }) {
   const { trip, options } = useTrip()
   const recs = useRecommendations()
+  const ref = useRef<HTMLDivElement>(null)
+  const focused = useUi((s) => s.focusIds.includes(item.id))
+  const scrollTo = useUi((s) => s.focusIds[0] === item.id)
+  useEffect(() => {
+    if (scrollTo) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [scrollTo])
   if (!trip) return null
   const list = options
     .filter((o) => o.itemId === item.id && o.status !== 'rejected')
     .sort((a, b) => Number(b.selected) - Number(a.selected) || (recs.get(a.id)?.rank ?? 9) - (recs.get(b.id)?.rank ?? 9) || STATUS_RANK[a.status] - STATUS_RANK[b.status])
   const pick = list.find((o) => o.selected || o.status === 'booked')
   const when = item.kind === 'stay' ? (item.startDate && item.endDate ? `${short(item.startDate)} → ${short(item.endDate)}` : '') : item.startDate ? short(item.startDate) : ''
+  const first = list[0]
+  const Cat = first && item.kind === 'activity' ? activityIcon(first) : null
   return (
-    <div>
+    <div ref={ref} data-section-id={item.id} className={cn(focused && 'animate-section-flash rounded-2xl')}>
       <div className="flex items-center gap-2.5">
-        <KindIcon kind={item.kind} className="size-7 rounded-lg" />
+        {Cat ? (
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-coral-100 text-coral-600">
+            <Cat className="size-4" />
+          </span>
+        ) : (
+          <KindIcon kind={item.kind} className="size-7 rounded-lg" />
+        )}
         <button className="min-w-0 truncate text-left text-[15px] font-semibold text-ink-900 hover:underline" onClick={() => ctx.editItem(item)}>
           {label ?? item.title}
         </button>
@@ -88,18 +104,22 @@ function Need({ item, ctx, label }: { item: Item; ctx: Ctx; label?: string }) {
             <CheckCircle2 className="size-3.5" /> {formatMoney(optionTotal(pick, trip), pick.currency)}
           </span>
         )}
-        {list.length > 1 && (
-          <Link to={`/trip/${trip.id}/compare?item=${item.id}`} className="ml-auto flex shrink-0 items-center gap-1.5 rounded-full bg-sand-100 px-2.5 py-1 text-xs font-medium transition hover:bg-sand-200">
-            <Scale className="size-3.5" /> Compare {list.length}
-          </Link>
-        )}
-        <Link
-          to={`/trip/${trip.id}/need/${item.id}`}
-          aria-label={`View all options for ${item.title}`}
-          className={cn('flex shrink-0 items-center gap-1 rounded-full bg-sand-100 px-2.5 py-1 text-xs font-medium transition hover:bg-sand-200', list.length <= 1 && 'ml-auto')}
-        >
-          View all <ArrowRight className="size-3.5" />
-        </Link>
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          {list.length > 1 && (
+            <Link to={`/trip/${trip.id}/compare?item=${item.id}`} className="flex shrink-0 items-center gap-1.5 rounded-full bg-sand-100 px-2.5 py-1 text-xs font-medium transition hover:bg-sand-200">
+              <Scale className="size-3.5" /> Compare {list.length}
+            </Link>
+          )}
+          {list.length > 2 && (
+            <Link
+              to={`/trip/${trip.id}/need/${item.id}`}
+              aria-label={`View all options for ${item.title}`}
+              className="flex shrink-0 items-center gap-1 rounded-full bg-sand-100 px-2.5 py-1 text-xs font-medium transition hover:bg-sand-200"
+            >
+              View all <ArrowRight className="size-3.5" />
+            </Link>
+          )}
+        </div>
       </div>
       {list.length === 0 ? (
         <div className="-mx-1 mt-3 flex gap-4 overflow-x-auto px-1 pt-1 pb-3">
@@ -234,6 +254,7 @@ function MissingCard({ slot, kind, ctx, onAdd }: { slot: MissingSlot; kind: Item
 /** All needs of one kind in chronological order, with gaps (e.g. the way home) shown in place. */
 function KindView({ view, section, ctx, onAdd }: { view: Exclude<View, 'route'>; section: PackageSection; ctx: Ctx; onAdd: (slot?: MissingSlot) => void }) {
   const { trip, items, options } = useTrip()
+  const [showAll, setShowAll] = useState(false)
   if (!trip) return null
   const kind = VIEW_KIND[view]
   const text = VIEW_TEXT[view]
@@ -244,6 +265,18 @@ function KindView({ view, section, ctx, onAdd }: { view: Exclude<View, 'route'>;
     ...needs.map((item) => ({ key: itemDate(item, options, trip) || FAR, item, slot: undefined as MissingSlot | undefined })),
     ...section.lines.filter((l) => l.missing).map((l) => ({ key: l.missing!.date || FAR, item: undefined as Item | undefined, slot: l.missing }))
   ].sort((a, b) => a.key.localeCompare(b.key))
+  const collapsed = view === 'activities' && entries.length > 1 && !showAll
+  const renderEntry = (e: (typeof entries)[number], i: number) => {
+    if (e.slot) return <MissingCard key={`missing-${i}`} slot={e.slot} kind={kind} ctx={ctx} onAdd={() => onAdd(e.slot)} />
+    const stop = trip.stops.find((s) => s.id === e.item!.stopId)
+    const n = stop ? stopNights(stop) : null
+    const label = stop && !e.item!.title.toLowerCase().includes(stop.name.toLowerCase()) ? `${stop.name}: ${e.item!.title}` : e.item!.title
+    return (
+      <div key={e.item!.id} className="rounded-3xl bg-sand-100/70 p-5">
+        <Need item={e.item!} ctx={ctx} label={kind === 'stay' && n != null ? `${label} · ${n} night${n === 1 ? '' : 's'}` : label} />
+      </div>
+    )
+  }
   return (
     <section className="space-y-5" aria-label={text.title}>
       <div className="flex flex-wrap items-center gap-3">
@@ -265,17 +298,26 @@ function KindView({ view, section, ctx, onAdd }: { view: Exclude<View, 'route'>;
         )}
       </div>
       {entries.length === 0 && <p className="rounded-3xl border border-dashed border-sand-300 px-6 py-10 text-center text-sm text-ink-500">Nothing here yet.</p>}
-      {entries.map((e, i) => {
-        if (e.slot) return <MissingCard key={`missing-${i}`} slot={e.slot} kind={kind} ctx={ctx} onAdd={() => onAdd(e.slot)} />
-        const stop = trip.stops.find((s) => s.id === e.item!.stopId)
-        const n = stop ? stopNights(stop) : null
-        const label = stop && !e.item!.title.toLowerCase().includes(stop.name.toLowerCase()) ? `${stop.name}: ${e.item!.title}` : e.item!.title
-        return (
-          <div key={e.item!.id} className="rounded-3xl bg-sand-100/70 p-5">
-            <Need item={e.item!} ctx={ctx} label={kind === 'stay' && n != null ? `${label} · ${n} night${n === 1 ? '' : 's'}` : label} />
+      {(collapsed ? entries.slice(0, 1) : entries).map(renderEntry)}
+      {collapsed && (
+        <div className="relative">
+          <div inert className="space-y-5 opacity-40 [mask-image:linear-gradient(to_bottom,black_30%,transparent)]">
+            {entries.slice(1).map((e, j) => renderEntry(e, j + 1))}
           </div>
-        )
-      })}
+          <div className="absolute inset-x-0 bottom-3 flex justify-center">
+            <button onClick={() => setShowAll(true)} className="flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-ink-900 shadow-card transition hover:-translate-y-px">
+              <ChevronDown className="size-3.5" /> Show all {entries.length} activities
+            </button>
+          </div>
+        </div>
+      )}
+      {view === 'activities' && showAll && entries.length > 1 && (
+        <div className="flex justify-center">
+          <button onClick={() => setShowAll(false)} className="flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-ink-900 shadow-card transition hover:-translate-y-px">
+            Show fewer
+          </button>
+        </div>
+      )}
     </section>
   )
 }

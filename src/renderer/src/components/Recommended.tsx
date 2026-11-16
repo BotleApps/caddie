@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import * as TooltipPrimitive from '@radix-ui/react-tooltip'
-import { Sparkles } from 'lucide-react'
+import { Award } from 'lucide-react'
 import { recommendationsFor, type Recommendation } from '@shared/recommend'
 import { useTrip } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -32,7 +32,7 @@ export function RecommendedBadge({ rec, className }: { rec: Recommendation; clas
           }}
           className={cn('flex items-center gap-1 rounded-full bg-sun-400 px-2.5 py-1 text-[11px] font-semibold text-ink-900 shadow-card transition hover:scale-105', className)}
         >
-          <Sparkles className="size-3.5" /> {recommendLabel(rec)}
+          <Award className="size-3.5" /> {rec.of > 1 ? `#${rec.rank}` : null}
         </button>
       </TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal>
@@ -44,7 +44,7 @@ export function RecommendedBadge({ rec, className }: { rec: Recommendation; clas
           className="z-[60] max-w-[300px] animate-fade-in rounded-2xl bg-ink-900 px-4 py-3 text-white shadow-lift"
         >
           <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-sun-400 uppercase">
-            <Sparkles className="size-3.5" /> {recommendLabel(rec)} · picked from {rec.options}
+            <Award className="size-3.5" /> {recommendLabel(rec)} · picked from {rec.options}
           </p>
           <p className="mt-1.5 text-[13px] leading-relaxed text-white/90">{rec.reason || 'The assistant picked this as one of the best fits for your trip.'}</p>
           <TooltipPrimitive.Arrow className="fill-ink-900" />

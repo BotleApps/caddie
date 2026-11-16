@@ -49,6 +49,9 @@ interface UiState {
   chatOpen: boolean
   /** True while the assistant is working on a request; the trip view is locked meanwhile. */
   assistantBusy: boolean
+  /** Need ids the assistant just changed; the first one is scrolled to and pulses. */
+  focusIds: string[]
+  setFocusIds: (ids: string[]) => void
   pendingPrompt: string | null
   /** Bumps whenever the UI hands a prompt to the assistant, so the send can be animated. */
   askCue: { id: number; prompt: string } | null
@@ -77,6 +80,8 @@ interface UiState {
 export const useUi = create<UiState>((set, get) => ({
   chatOpen: true,
   assistantBusy: false,
+  focusIds: [],
+  setFocusIds: (ids) => set({ focusIds: ids }),
   pendingPrompt: null,
   askCue: null,
   editingOptionId: null,

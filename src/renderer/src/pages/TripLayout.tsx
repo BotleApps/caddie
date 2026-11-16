@@ -21,7 +21,7 @@ import {
   Wallet
 } from 'lucide-react'
 import { formatDateRange, formatMoney, nightsBetween, optionTotal } from '@shared/domain'
-import type { Trip } from '@shared/types'
+import type { Item, Trip, TripOption } from '@shared/types'
 import { TopBar } from '@/components/TopBar'
 import { TripDialog } from '@/components/TripDialog'
 import { ChatPanel } from '@/components/ChatPanel'
@@ -30,6 +30,7 @@ import { BudgetPlanDialog } from '@/components/BudgetPlanDialog'
 import { Button, Tip } from '@/components/ui'
 import { useMode } from '@/lib/settings'
 import { useTrip, useUi } from '@/lib/store'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import OverviewPage from './OverviewPage'
 import TripHome from './TripHome'
@@ -108,6 +109,7 @@ export default function TripLayout() {
         trip={trip}
         onSubmit={async (input) => {
           await window.api.trips.update(trip.id, input)
+          toast.success('Trip details saved')
         }}
       />
       <OptionDialog />
@@ -134,6 +136,18 @@ function loadLayout(): { chatWidth: number; view: PanelView } {
   }
 }
 
+/** Item ids whose record or any option under them differs between two snapshots. */
+function changedItemIds(before: { items: Item[]; options: TripOption[] }, after: { items: Item[]; options: TripOption[] }): string[] {
+  const ids = new Set<string>()
+  const prevItems = new Map(before.items.map((i) => [i.id, JSON.stringify(i)]))
+  for (const i of after.items) if (prevItems.get(i.id) !== JSON.stringify(i)) ids.add(i.id)
+  for (const i of before.items) if (!after.items.some((n) => n.id === i.id)) ids.add(i.id)
+  const prevOptions = new Map(before.options.map((o) => [o.id, JSON.stringify(o)]))
+  for (const o of after.options) if (prevOptions.get(o.id) !== JSON.stringify(o)) ids.add(o.itemId)
+  for (const o of before.options) if (!after.options.some((n) => n.id === o.id)) ids.add(o.itemId)
+  return [...ids]
+}
+
 /** Chat on the left, a live trip canvas on the right. Drag the divider to resize; either side can take the whole window. */
 function AiLayout({ trip }: { trip: Trip }) {
   const { items, options } = useTrip()
@@ -150,21 +164,20 @@ function AiLayout({ trip }: { trip: Trip }) {
   const pathRef = useRef(pathname)
   pathRef.current = pathname
   const originRef = useRef<string | null>(null)
-  const [notice, setNotice] = useState<{ text: string; back?: string } | null>(null)
   const [flashTab, setFlashTab] = useState<string | null>(null)
-  const noticeTimer = useRef<number>(0)
+  const flashTimer = useRef<number>(0)
+  const focusTimer = useRef<number>(0)
+  const snapRef = useRef<{ items: Item[]; options: TripOption[] } | null>(null)
+  const setFocusIds = useUi((s) => s.setFocusIds)
 
   // Changes the assistant makes to what you are looking at are announced, with a way back.
   function announce(tab: string | null, text: string, back?: string): void {
-    window.clearTimeout(noticeTimer.current)
-    setNotice({ text, back })
+    window.clearTimeout(flashTimer.current)
     setFlashTab(tab)
-    noticeTimer.current = window.setTimeout(() => {
-      setNotice(null)
-      setFlashTab(null)
-    }, 7000)
+    flashTimer.current = window.setTimeout(() => setFlashTab(null), 2200)
+    toast.info(text, { action: back ? { label: 'Go back', run: () => navigate(back) } : undefined })
   }
-  useEffect(() => () => window.clearTimeout(noticeTimer.current), [])
+  useEffect(() => () => window.clearTimeout(flashTimer.current), [])
   const [rowWidth, setRowWidth] = useState(0)
   const shownChat = rowWidth ? Math.max(MIN_CHAT, Math.min(chatWidth, rowWidth - MIN_CANVAS)) : chatWidth
 
@@ -218,14 +231,23 @@ function AiLayout({ trip }: { trip: Trip }) {
   useEffect(() => {
     if (busy) {
       originRef.current = pathRef.current
+      snapRef.current = { items, options }
       return
     }
     const origin = originRef.current
     originRef.current = null
+    const before = snapRef.current
+    snapRef.current = null
     if (!origin) return
     const tab = tabs.find((t) => t.to === (origin.split('/')[3] ?? ''))?.label ?? null
     if (origin !== pathRef.current) navigate(origin)
     announce(tab, 'Done. Here is what I found')
+    const changed = before ? changedItemIds(before, { items, options }) : []
+    if (changed.length) {
+      setFocusIds(changed)
+      window.clearTimeout(focusTimer.current)
+      focusTimer.current = window.setTimeout(() => setFocusIds([]), 2600)
+    }
     // only on the busy transition
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy])
@@ -318,20 +340,6 @@ function AiLayout({ trip }: { trip: Trip }) {
               ))}
             </nav>
             <div className="ml-auto flex shrink-0 items-center gap-1">
-              {notice && (
-                <div role="status" className="mr-1 flex animate-notice items-center gap-2 rounded-full bg-ink-900 py-1 pr-1 pl-3 text-xs font-medium text-white shadow-card">
-                  <Sparkles className="size-3.5 text-coral-500" />
-                  <span className="hidden @3xl:inline">{notice.text}</span>
-                  {notice.back != null && (
-                    <button onClick={() => { setNotice(null); setFlashTab(null); navigate(notice.back || '.') }} className="rounded-full bg-white/15 px-2.5 py-1 transition hover:bg-white/25">
-                      Go back
-                    </button>
-                  )}
-                  <button aria-label="Dismiss" onClick={() => setNotice(null)} className="rounded-full px-2 py-1 text-white/60 transition hover:text-white">
-                    ×
-                  </button>
-                </div>
-              )}
               {busy && (
                 <div role="status" className="mr-1 flex items-center gap-2 rounded-full bg-ink-900 py-1 pr-1 pl-3 text-xs font-medium text-white shadow-card">
                   <Loader2 className="size-3.5 animate-spin" />

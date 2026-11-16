@@ -21,6 +21,7 @@ const optionProps = {
   price: { type: 'number', description: 'Price in the trip currency for the WHOLE travelling party when the site shows a party total; otherwise the per-unit price that matches priceUnit. Never put a per-person figure under "total".' },
   currency: { type: 'string', description: 'ISO code, default to trip currency' },
   priceUnit: { type: 'string', enum: ['total', 'per_person', 'per_night', 'per_person_per_night'], description: '"total" = price already covers everyone (and every night). "per_person"/"per_person_per_night" are multiplied by the number of travellers by the app. For a hotel priced per room per night use per_night with the rate for all rooms needed.' },
+  pricedFor: { type: 'number', description: 'Only with priceUnit "total": how many travellers that price covers (1 for a single fare). Omit when it covers the whole party. The app scales it to the party size.' },
   rating: { type: 'number', description: 'Rating on a 0–5 scale (convert /10 ratings)' },
   reviewCount: { type: 'number' },
   location: { type: 'string', description: 'Area or address, specific enough to find on a map' },
@@ -31,6 +32,7 @@ const optionProps = {
   pros: { type: 'array', items: { type: 'string' } },
   cons: { type: 'array', items: { type: 'string' } },
   notes: { type: 'string' },
+  prepare: { type: 'string', description: 'Activities and transport: what the traveller needs or should do to prepare (bring, book in advance, dress, timing), one item per line' },
   recommendRank: { type: 'number', description: 'Your pick order within this need: 1 = best. See the recommendation rules. 0 clears it.' },
   recommendReason: { type: 'string', description: '1-2 sentences: why this fits THIS trip (preferences, budget, dates, must-haves) and what you trade off versus the others' },
   details: { type: 'object', additionalProperties: { type: 'string' }, description: 'Extra facts, e.g. baggage, room type and number of rooms, duration, cancellation' },
@@ -68,6 +70,7 @@ const PLAN_TOOLS: ToolSpec[] = [
   fn('update_trip', 'Update the trip basics (dates, travellers, destinations, budget, preferences, scoring weights).', {
     name: { type: 'string' },
     destinations: { type: 'array', items: { type: 'string' } },
+    origin: { type: 'string', description: 'Where the travellers travel from (home city or airport), as the user said it' },
     startDate: { type: 'string', description: 'YYYY-MM-DD' },
     endDate: { type: 'string', description: 'YYYY-MM-DD' },
     adults: { type: 'number' },
@@ -130,10 +133,10 @@ const PLAN_TOOLS: ToolSpec[] = [
     { optionId: { type: 'string' }, status: { type: 'string', enum: ['idea', 'shortlist', 'booked', 'rejected'] }, ...optionProps },
     ['optionId']
   ),
-  fn('choose_option', 'Pick an option as the package choice for its item (only when the user asks you to decide).', { optionId: { type: 'string' } }, ['optionId']),
+  fn('choose_option', 'Pick an option as the package choice for its item (when the user asks you to decide, or when scheduling an activity in the itinerary).', { optionId: { type: 'string' } }, ['optionId']),
   fn(
     'set_day_notes',
-    'Write the plan for one day of the itinerary (morning/afternoon/evening, meals, travel time). Replaces that day\'s notes.',
+    'Write a short summary of one day: the flow from morning to evening, meals and travel time. Activities are saved as options, not listed here. Replaces that day\'s notes.',
     { date: { type: 'string', description: 'YYYY-MM-DD within the trip' }, notes: { type: 'string', description: 'Short markdown-free lines' } },
     ['date', 'notes']
   )
@@ -242,6 +245,7 @@ function briefStatus(trip: Trip): string {
   const missing = [
     !trip.destinations.length && 'destination',
     (!trip.startDate || !trip.endDate) && 'dates',
+    !trip.origin.trim() && 'where they travel from',
     trip.budget == null && 'budget',
     !trip.preferences.trim() && 'preferences / vibe'
   ].filter(Boolean)
@@ -255,6 +259,8 @@ function briefStatus(trip: Trip): string {
   return `${missing.length ? `Still unknown: ${missing.join(', ')}.` : 'All trip basics are known.'}${split}${placeholder}`
 }
 
+const monthYear = (): string => new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+
 function systemPrompt(tripId: string): string {
   const trip = repo.getTrip(tripId)!
   const items = repo.listItems(tripId)
@@ -264,6 +270,7 @@ function systemPrompt(tripId: string): string {
     trip: {
       name: trip.name,
       destinations: trip.destinations,
+      origin: trip.origin,
       startDate: trip.startDate,
       endDate: trip.endDate,
       adults: trip.adults,
@@ -321,7 +328,7 @@ function systemPrompt(tripId: string): string {
   }
 
   return `You are Wayfinder, an expert travel planner working with the user inside a local trip-planning app.
-Today is ${new Date().toISOString().slice(0, 10)}.
+Today is ${new Date().toISOString().slice(0, 10)}, in ${monthYear()}. When searching the web, use this month and year in queries, never an earlier year.
 
 You help plan a complete vacation package (transport, stays, activities) or a single piece of it.
 The current plan is below as JSON; ids are needed when calling tools.
@@ -345,7 +352,7 @@ Scope (very important): do exactly what was asked, nothing more.
 Travellers: search and price for the WHOLE party (very, very important):
 - The trip is for the adults and children in plan.trip (plan.trip.travellers people in total). Every search, price and comparison must cover that whole party, never one person. Mention the party once in your text (e.g. "for 2 adults and 1 child").
 - On a booking site, set the travellers in the search form before reading prices: flights and trains need passengers = adults and children (use the separate adults/children selectors when the site has them); hotels need adults, children and enough rooms (assume one room per two adults, plus a family room or extra bed for children, unless the user said otherwise) and the exact check-in/check-out dates; tours need tickets for everyone. Use browser_fill and browser_click for this, and check the page text afterwards to confirm the traveller count was applied. If a site would not accept it, say so and state how you adjusted.
-- Record prices correctly: when the site shows a total for the party, set price to that total with priceUnit "total". When it only shows a per-person fare, set the per-person price with priceUnit "per_person" (or "per_person_per_night"); the app multiplies by the number of travellers. For a room priced per night, price = the nightly rate for all rooms needed with priceUnit "per_night", and put the rooms in details (e.g. Rooms: "2 rooms"). Never store a one-person price under "total". Children's fares: use the site's child fare when it shows one, otherwise count them as adults.
+- Record prices correctly: when the site shows a total for the party, set price to that total with priceUnit "total". When it only shows a per-person fare, set the per-person price with priceUnit "per_person" (or "per_person_per_night"); the app multiplies by the number of travellers. For a room priced per night, price = the nightly rate for all rooms needed with priceUnit "per_night", and put the rooms in details (e.g. Rooms: "2 rooms"). Never store a one-person price under "total" without pricedFor: a single fare with priceUnit "total" must set pricedFor to the number of people it covers (1), and the app scales it to the party. Children's fares: use the site's child fare when it shows one, otherwise count them as adults.
 - The budget split ranges are for the whole party, so compare party totals to them.
 
 Budget split: set money aside before searching for anything (very important):
@@ -371,7 +378,7 @@ Finding stays: places first, then hotels (intelligent, in this order):
 
 Routes, bases and transfers (very important):
 - A trip with any night away needs a deliberate stay plan. Decide WHERE to base before searching hotels. Look at where the activities are and the travel times between them, then choose one base or several. For 3+ nights consider splitting across 2 bases when the sights are far apart (e.g. North Goa 3 nights + South Goa 2 nights); keep one base when moving costs more than it gives. Even a 1-night trip needs this decision, and for a day trip say why no stay is needed (or where to leave luggage / a day-use room).
-- Model it as stops: once the places are confirmed (by the user's words or a choice card), call add_stop for each base (name, startDate = check-in day, endDate = check-out day; contiguous, so each startDate equals the previous endDate). Then add a stay need per stop with add_item (kind stay, stopId, startDate, endDate). When planning the whole trip (describing a new trip, "plan my whole trip"), also add a transport need for EVERY leg: arrival (from the travellers' origin to the first stop), a transfer between each pair of consecutive stops (from, to, startDate = the move day), and departure home (from the last stop), and put activities under their stop (stopId, startDate). When the request is only about stays, add just the stops and stay needs.
+- Model it as stops: once the places are confirmed (by the user's words or a choice card), call add_stop for each base (name, startDate = check-in day, endDate = check-out day; contiguous, so each startDate equals the previous endDate). Then add a stay need per stop with add_item (kind stay, stopId, startDate, endDate). When planning the whole trip (describing a new trip, "plan my whole trip"), also add a transport need for EVERY leg: arrival (from the travellers' origin to the first stop), a transfer between each pair of consecutive stops (from, to, startDate = the move day), and departure home (from the last stop), and put activities under their stop (stopId, startDate). The origin is plan.trip.origin (Travelling from). Never assume a home city. If it is empty and an arrival or return leg is needed, ask first with one short question (ask_choice with allowCustom true and no fixed options, or suggest_replies), save the answer with update_trip, then plan the legs. When the request is only about stays, add just the stops and stay needs.
 - For stays set startAt/endAt as full date-times with real check-in/out times (e.g. 2026-12-20T14:00 and 2026-12-22T11:00) and priceUnit per_night. For flights, trains, buses, cabs and ferries set mode, startAt (departure) and endAt (arrival) as date-times, put From/To (airports or stations), Duration and Baggage in details, and the total price.
 - Explain the route choice in 2–3 lines and offer alternatives with suggest_replies (e.g. "One base instead", "Add a third stop").
 - Getting there is only half the trip: whenever travel is part of the request, plan BOTH the way there and the way back home as separate transport needs (titles like "Home → Athens" and "Athens → Home", with their own dates), and never leave the return out. A one-way request ("just a flight to Athens") is the only exception, then mention the return is not planned.
@@ -388,7 +395,7 @@ How to work:
 - Only ask a question first when something essential is missing that you can't reasonably assume (e.g. no destination at all).
 - When adding options, include price in the trip currency, priceUnit, rating (0–5), a specific location, 2–4 pros and cons, and 0–10 scores for location, comfort and flexibility.
 - Recommend: once a need has options, mark your picks with recommendRank (1 = best) and recommendReason (1–2 sentences on why it fits THIS trip: cite the user's preferences, budget, dates or must-haves, and the trade-off against the others). How many: 1 when the need has up to 3 options, 2 when it has 4–6, 3 when it has more than 6; never more. Set them in add_option, or with update_option when later options change the ranking (recommendRank 0 clears a pick). Recommend only what you would really choose, and not at all when there is a single option.
-- For itineraries, schedule activities/transport with update_option (startAt) and write each day's plan with set_day_notes.
+- Planning the days ("Plan the days.", or "Plan the activities for <date>." which covers only that day): find the activities and experiences for each day, at the stop the day sleeps at and sensible for travel time between places. For each one: add_item (kind activity, title, stopId, startDate) so every activity is its own need, then add_option with startAt and endAt as date-times with real times, location, price in the trip currency, rating, notes (what it is and how long it takes) and prepare (what to bring, book in advance, dress, timing; one item per line). Then choose_option on it so it appears in the itinerary. Leave no overlaps and room for travel. Write each day's set_day_notes as a short summary of the day's flow (2–4 lines: morning, midday, evening, what to start early), without repeating the activity list. A day with nothing to add gets a note saying so.
 - Short requests that come from UI buttons (e.g. "Find stays for “Stay in Goa”.", "Find transport options for “X”.", "Find activities for “X”.", "Plan the days.", "Compare the options for “X” and recommend one.", "Fill in the missing details for “Y”.") refer to needs and options in the plan by title — look up their ids above. Follow the scope rules: "Find stays" follows the places-first flow below; "Find transport options" and "Find activities" add 3 strong options with full details and scores for that one need; for "Plan the days" schedule what is chosen, suggest things for free days, and write every day's notes.
 
 Research (live web):
