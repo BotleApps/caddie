@@ -1,4 +1,9 @@
-import type { CriterionKey, Item, ItemKind, OptionStatus, PriceUnit, Trip, TripOption } from './types'
+import type { BudgetPlan, BudgetRange, CriterionKey, Item, ItemKind, OptionStatus, PriceUnit, Trip, TripOption } from './types'
+
+const FIND_PROMPT = /^Find (more )?(stays|transport options|activities) for /
+
+/** True for the "Find options" button prompts, which depend on the budget split being set. */
+export const isFindPrompt = (prompt: string): boolean => FIND_PROMPT.test(prompt)
 
 /** What the "Find options" buttons ask the assistant, worded per kind so it stays within that one need. */
 export function findPrompt(item: Pick<Item, 'kind' | 'title'>, more = false): string {
@@ -139,4 +144,37 @@ export function formatDateRange(start?: string | null, end?: string | null): str
   if (start && end) return `${fmt(start, false)} – ${fmt(end, true)}`
   if (start) return `From ${fmt(start, true)}`
   return 'Dates flexible'
+}
+
+/** Short money for ranges, e.g. ₹1.2L or $4.5K. */
+export function formatCompact(amount: number, currency = 'INR'): string {
+  try {
+    return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', {
+      style: 'currency',
+      currency,
+      notation: 'compact',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 1
+    }).format(amount)
+  } catch {
+    return formatMoney(amount, currency)
+  }
+}
+
+export const formatRange = (range: BudgetRange, currency = 'INR'): string =>
+  `${formatCompact(range.min, currency)} – ${formatCompact(range.max, currency)}`
+
+const BUDGET_SHARES: Record<ItemKind, number> = { transport: 0.3, stay: 0.5, activity: 0.2 }
+
+/** A starting split: each part gets its usual share, as a range of about ±20%. */
+export function defaultBudgetPlan(budget: number): BudgetPlan {
+  const step = budget >= 100_000 ? 5_000 : budget >= 10_000 ? 1_000 : 100
+  const snap = (n: number): number => Math.max(step, Math.round(n / step) * step)
+  const make = (share: number): BudgetRange => ({ min: snap(budget * share * 0.8), max: snap(budget * share * 1.2) })
+  return { transport: make(BUDGET_SHARES.transport), stay: make(BUDGET_SHARES.stay), activity: make(BUDGET_SHARES.activity) }
+}
+
+/** Where spending sits against a range: under it, inside it, or past the top. */
+export function rangeState(spent: number, range: BudgetRange): 'under' | 'within' | 'over' {
+  return spent > range.max ? 'over' : spent < range.min ? 'under' : 'within'
 }

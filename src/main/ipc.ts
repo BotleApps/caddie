@@ -3,7 +3,7 @@ import * as repo from './db'
 import * as browser from './browser'
 import { listModels } from './llm'
 import { runAssistant, stopAssistant } from './assistant'
-import { locateOptions, lookup } from './geo'
+import { locateOptions, lookup, watchOptionLocations } from './geo'
 import { exportPdf } from './pdf'
 import type { AttachmentInput, ChatEvent } from '../shared/types'
 
@@ -27,7 +27,7 @@ export function registerIpc(): void {
     'stops:remove': repo.removeStop,
     'options:list': repo.listOptions,
     'options:create': repo.createOption,
-    'options:update': repo.updateOption,
+    'options:update': (id: string, patch: Parameters<typeof repo.updateOption>[1]) => repo.updateOption(id, patch, 'user'),
     'options:choose': repo.chooseOption,
     'options:remove': repo.removeOption,
     'chat:list': repo.listMessages,
@@ -55,4 +55,5 @@ export function registerIpc(): void {
   }
 
   repo.dataEvents.on('changed', (tripId: string) => broadcast('data:changed', tripId))
+  watchOptionLocations()
 }

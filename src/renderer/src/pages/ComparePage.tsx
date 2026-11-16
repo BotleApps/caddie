@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Crown, ExternalLink, Pencil, Plus, Sparkles, Star } from 'lucide-react'
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
+import { Check, ChevronDown, Crown, ExternalLink, Pencil, Plus, Sparkles, Star } from 'lucide-react'
 import { CRITERIA, findPrompt, formatMoney, KINDS, optionTotal, PRICE_UNITS, scoreOptions, STATUSES } from '@shared/domain'
 import type { CriterionKey, ItemKind, OptionStatus, ScoreWeights, TripOption } from '@shared/types'
 import { sortItemsChrono } from '@shared/package'
@@ -10,6 +11,37 @@ import { RecommendedBadge, useRecommendations } from '@/components/Recommended'
 import { KIND_STYLE, KindIcon, Rating, ScoreRing } from '@/components/kind'
 import { Badge, Button, Card, Segmented, Slider, Tip } from '@/components/ui'
 import { cn } from '@/lib/utils'
+
+function StatusMenu({ value, onChange }: { value: OptionStatus; onChange: (status: OptionStatus) => void }) {
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <Button variant="outline" size="sm" className="h-8 min-w-0 flex-1 justify-between px-2.5 text-xs font-medium">
+          <span className="truncate">{STATUSES.find((s) => s.key === value)?.label}</span>
+          <ChevronDown className="size-3.5 text-ink-400" />
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="start"
+          sideOffset={4}
+          className="z-50 min-w-40 rounded-xl border border-sand-200 bg-sand-50 p-1 shadow-lift animate-pop-in"
+        >
+          {STATUSES.map((s) => (
+            <DropdownMenu.Item
+              key={s.key}
+              onSelect={() => onChange(s.key)}
+              className="flex cursor-default items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-ink-800 outline-none data-[highlighted]:bg-sand-200/70"
+            >
+              <Check className={cn('size-3.5 text-ocean-600', s.key !== value && 'invisible')} />
+              {s.label}
+            </DropdownMenu.Item>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  )
+}
 
 type Scope = 'shortlist' | 'active' | 'all'
 
@@ -390,27 +422,17 @@ export default function ComparePage() {
                               </Tip>
                             </div>
                           </div>
-                          <div className="mt-3 flex items-center gap-2">
-                            <select
-                              value={o.status}
-                              onChange={(e) => void window.api.options.update(o.id, { status: e.target.value as OptionStatus })}
-                              className="h-7 rounded-md border border-sand-300 bg-white px-1.5 text-xs focus:outline-none"
-                            >
-                              {STATUSES.map((s) => (
-                                <option key={s.key} value={s.key}>
-                                  {s.label}
-                                </option>
-                              ))}
-                            </select>
+                          <div className="mt-3 flex items-center gap-1.5">
+                            <StatusMenu value={o.status} onChange={(status) => void window.api.options.update(o.id, { status })} />
                             <Button
                               size="sm"
                               variant={o.selected ? 'primary' : 'outline'}
-                              className="h-7 flex-1"
+                              className="h-8 min-w-0 flex-1 px-2.5 text-xs"
                               onClick={() =>
                                 o.selected ? void window.api.options.update(o.id, { selected: false }) : void window.api.options.choose(o.id)
                               }
                             >
-                              <Star className={cn(o.selected && 'fill-current')} />
+                              <Star className={cn('size-3.5', o.selected && 'fill-current')} />
                               {o.selected ? 'In package' : 'Choose'}
                             </Button>
                           </div>

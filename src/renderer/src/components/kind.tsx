@@ -1,6 +1,28 @@
-import { BedDouble, Compass, Plane, Star } from 'lucide-react'
-import type { ItemKind } from '@shared/types'
+import { BedDouble, Bot, Compass, Pencil, Plane, Star, User } from 'lucide-react'
+import type { ItemKind, TripOption } from '@shared/types'
 import { cn } from '@/lib/utils'
+
+/** Who made an option: the assistant or the user, and whether the user changed an AI suggestion. */
+export function SourceBadge({ option, compact, className }: { option: Pick<TripOption, 'source' | 'edited'>; compact?: boolean; className?: string }) {
+  const ai = option.source === 'ai'
+  const edited = ai && option.edited.length > 0
+  const Icon = ai ? Bot : User
+  const label = compact ? (ai ? (edited ? 'AI · edited' : 'AI') : 'You') : ai ? 'Suggested by AI' : 'Added by you'
+  return (
+    <span
+      title={ai ? (edited ? 'Suggested by AI, edited by you' : 'Suggested by AI') : 'Added by you'}
+      className={cn(
+        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium',
+        compact ? 'bg-white/90 text-ink-700 shadow-card' : ai ? 'bg-ocean-50 text-ocean-700 ring-1 ring-ocean-100' : 'bg-sand-200 text-ink-700',
+        className
+      )}
+    >
+      <Icon className="size-3" />
+      {label}
+      {edited && compact && <Pencil className="size-2.5" />}
+    </span>
+  )
+}
 
 export const KIND_STYLE: Record<ItemKind, { icon: typeof Plane; chip: string; dot: string; label: string }> = {
   transport: { icon: Plane, chip: 'bg-sky-50 text-sky-600 ring-sky-100', dot: 'bg-sky-500', label: 'Transport' },

@@ -9,6 +9,18 @@ const BLOCKED_CLICK = /\b(pay|payment|checkout|check out|purchase|place order|co
 let view: WebContentsView | null = null
 let win: BrowserWindow | null = null
 let agentActive = false
+// Where the research page is shown in the window; null when no Browse tab is on screen.
+let shownAt: Bounds | null = null
+
+// A hidden view stops painting and throttles page scripts, which stalls the agent when the user leaves the Browse tab.
+const OFFSCREEN: Bounds = { x: -20_000, y: 0, width: 1200, height: 800 }
+
+function applyBounds(): void {
+  if (!view) return
+  const target = shownAt && shownAt.width > 0 && shownAt.height > 0 ? shownAt : agentActive ? OFFSCREEN : null
+  if (target) view.setBounds({ x: Math.round(target.x), y: Math.round(target.y), width: Math.round(target.width), height: Math.round(target.height) })
+  view.setVisible(!!target)
+}
 
 const wc = (): WebContents => {
   if (!view) throw new Error('Research browser not ready')
@@ -34,6 +46,7 @@ function emitState(): void {
 
 export function setAgentActive(active: boolean): void {
   agentActive = active
+  applyBounds()
   emitState()
 }
 
@@ -66,10 +79,8 @@ export function attachResearchBrowser(window: BrowserWindow): void {
 }
 
 export function setBrowserBounds(bounds: Bounds | null): void {
-  if (!view) return
-  const visible = !!bounds && bounds.width > 0 && bounds.height > 0
-  if (visible && bounds) view.setBounds({ x: Math.round(bounds.x), y: Math.round(bounds.y), width: Math.round(bounds.width), height: Math.round(bounds.height) })
-  view.setVisible(visible)
+  shownAt = bounds
+  applyBounds()
 }
 
 function normaliseUrl(input: string): string {

@@ -7,6 +7,7 @@ import { formatDay } from '@shared/itinerary'
 import { useMode } from '@/lib/settings'
 import { useTrip, useUi } from '@/lib/store'
 import { KindIcon } from './kind'
+import { Dialog } from './ui'
 import { cn } from '@/lib/utils'
 
 const STATUS: Record<PackageLine['status'], { icon: typeof Check; cls: string; label: string }> = {
@@ -16,8 +17,6 @@ const STATUS: Record<PackageLine['status'], { icon: typeof Check; cls: string; l
   open: { icon: Circle, cls: 'text-ink-300', label: 'Not decided' },
   missing: { icon: Circle, cls: 'text-coral-500', label: 'Not planned' }
 }
-
-const STORAGE_KEY = 'wayfinder.packageCollapsed'
 
 const unitShort = (s: PackageSection): string => (s.unit === 'nights' ? 'nights' : s.unit === 'legs' ? 'legs' : '')
 
@@ -57,20 +56,20 @@ function Chip({ section }: { section: PackageSection }) {
   )
 }
 
-/** What the package holds and how complete each part is. Collapses to a one-row status bar. */
+/** Status bar for the package on the trip page. Details open in a dialog. */
 export function PackageCard() {
   const { trip, items, options } = useTrip()
   const { askAssistant } = useUi()
   const { ai } = useMode()
   const navigate = useNavigate()
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(STORAGE_KEY) === '1')
+  const [open, setOpen] = useState(false)
   const summary = useMemo(() => (trip ? summarizePackage(trip, items, options) : null), [trip, items, options])
   if (!trip || !summary) return null
   const pct = trip.budget ? Math.min(100, (summary.total / trip.budget) * 100) : 0
 
-  const toggle = (): void => {
-    localStorage.setItem(STORAGE_KEY, collapsed ? '0' : '1')
-    setCollapsed(!collapsed)
+  const go = (path: string): void => {
+    setOpen(false)
+    navigate(path)
   }
 
   async function addMissing(section: PackageSection, slot: MissingSlot): Promise<void> {
@@ -82,7 +81,7 @@ export function PackageCard() {
       startDate: slot.date ?? null,
       stopId: slot.stopId ?? null
     })
-    navigate(`/trip/${trip!.id}/need/${item.id}`)
+    go(`/trip/${trip!.id}/need/${item.id}`)
   }
 
   return (
@@ -100,29 +99,32 @@ export function PackageCard() {
             </div>
           </div>
         )}
-        {collapsed && (
-          <div className="flex flex-wrap items-center gap-1.5" aria-label="Package status">
-            {summary.sections.map((s) => (
-              <Chip key={s.kind} section={s} />
-            ))}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-1.5" aria-label="Package status">
+          {summary.sections.map((s) => (
+            <Chip key={s.kind} section={s} />
+          ))}
+        </div>
         <button
-          onClick={toggle}
-          aria-expanded={!collapsed}
-          aria-label={collapsed ? 'Expand package' : 'Collapse package'}
+          onClick={() => setOpen(true)}
+          aria-label="Show package details"
           className="ml-auto flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white/80 transition hover:bg-white/20"
         >
-          {collapsed ? 'Details' : 'Collapse'}
-          <ChevronDown className={cn('size-3.5 transition-transform', !collapsed && 'rotate-180')} />
+          Details
+          <ChevronDown className="size-3.5" />
         </button>
-        {!collapsed && summary.shortlisted > 0 && (
-          <p className="basis-full rounded-full bg-white/10 px-3 py-1 text-xs text-white/80">{summary.shortlisted} shortlisted, not in the package until chosen</p>
-        )}
       </div>
 
-      {!collapsed && (
-        <div className="grid gap-px bg-sand-200 @2xl:grid-cols-3">
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Your package"
+        description={`${formatMoney(summary.total, trip.currency)} total${trip.budget != null ? ` of ${formatMoney(trip.budget, trip.currency)} budget` : ''}`}
+        className="w-[min(1100px,94vw)]"
+      >
+        {summary.shortlisted > 0 && (
+          <p className="mb-4 rounded-full bg-sand-100 px-3 py-1 text-xs text-ink-600">{summary.shortlisted} shortlisted, not in the package until chosen</p>
+        )}
+        <div className="grid gap-px overflow-hidden rounded-2xl bg-sand-200 md:grid-cols-3">
           {summary.sections.map((section) => (
             <div key={section.kind} className="bg-white p-5" aria-label={`${section.label} in package`}>
               <div className="flex items-center gap-2">
@@ -169,7 +171,7 @@ export function PackageCard() {
                   return (
                     <li key={`${line.itemId ?? 'missing'}-${i}`}>
                       {line.itemId ? (
-                        <button onClick={() => navigate(`/trip/${trip.id}/need/${line.itemId}`)} className="flex w-full items-start gap-2 rounded-lg px-1.5 py-1 text-left transition hover:bg-sand-100">
+                        <button onClick={() => go(`/trip/${trip.id}/need/${line.itemId}`)} className="flex w-full items-start gap-2 rounded-lg px-1.5 py-1 text-left transition hover:bg-sand-100">
                           {content}
                         </button>
                       ) : (
@@ -196,7 +198,7 @@ export function PackageCard() {
             </div>
           ))}
         </div>
-      )}
+      </Dialog>
     </div>
   )
 }

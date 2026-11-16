@@ -57,10 +57,34 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
 ))
 Select.displayName = 'Select'
 
-export function Field({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) {
+export function MarkPill({ mark }: { mark: 'changed' | 'edited' }) {
+  return (
+    <span className={cn('rounded-full px-1.5 py-px text-[10px] font-medium tracking-normal normal-case', mark === 'changed' ? 'bg-sun-50 text-sun-600 ring-1 ring-sun-100' : 'bg-sand-200 text-ink-500')}>
+      {mark === 'changed' ? 'Changed' : 'Edited by you'}
+    </span>
+  )
+}
+
+export function Field({
+  label,
+  hint,
+  mark,
+  children,
+  className
+}: {
+  label: string
+  hint?: string
+  /** "changed" = unsaved change in this form; "edited" = saved earlier by the user. */
+  mark?: 'changed' | 'edited'
+  children: ReactNode
+  className?: string
+}) {
   return (
     <label className={cn('flex flex-col gap-1.5', className)}>
-      <span className="text-[12px] font-medium tracking-wide text-ink-500 uppercase">{label}</span>
+      <span className="flex items-center gap-1.5 text-[12px] font-medium tracking-wide text-ink-500 uppercase">
+        {label}
+        {mark && <MarkPill mark={mark} />}
+      </span>
       {children}
       {hint && <span className="text-xs text-ink-400">{hint}</span>}
     </label>

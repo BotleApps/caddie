@@ -6,6 +6,7 @@ import { DEFAULT_WEIGHTS } from '../shared/domain'
 import type {
   Attachment,
   ChatMessage,
+  ChoiceRequest,
   Item,
   ItemInput,
   MessageRole,
@@ -63,12 +64,13 @@ export function initDb(file: string): void {
   const cols = db.prepare("PRAGMA table_info('messages')").all() as { name: string }[]
   if (!cols.some((c) => c.name === 'replies')) db.exec('ALTER TABLE messages ADD COLUMN replies TEXT')
   if (!cols.some((c) => c.name === 'attachments')) db.exec('ALTER TABLE messages ADD COLUMN attachments TEXT')
+  if (!cols.some((c) => c.name === 'choice')) db.exec('ALTER TABLE messages ADD COLUMN choice TEXT')
 }
 
 // Rows saved before stops, legs and photos existed lack these fields.
 const ITEM_DEFAULTS: Partial<Item> = { stopId: null, startDate: null, endDate: null, from: '', to: '' }
-const OPTION_DEFAULTS: Partial<TripOption> = { mode: null, imageUrl: '', lat: null, lng: null, recommendRank: null, recommendReason: '' }
-const normTrip = (t: Trip): Trip => ({ ...t, stops: t.stops ?? [], dayNotes: t.dayNotes ?? {} })
+const OPTION_DEFAULTS: Partial<TripOption> = { mode: null, imageUrl: '', lat: null, lng: null, recommendRank: null, recommendReason: '', edited: [] }
+const normTrip = (t: Trip): Trip => ({ ...t, stops: t.stops ?? [], dayNotes: t.dayNotes ?? {}, budgetPlan: t.budgetPlan ?? null })
 const normItem = (i: Item): Item => ({ ...ITEM_DEFAULTS, ...i })
 const normOption = (o: TripOption): TripOption => ({ ...OPTION_DEFAULTS, ...o })
 
@@ -105,6 +107,7 @@ export function createTrip(input: TripInput, itemSeeds: ItemInput[] = []): Trip 
     children: 0,
     tripType: 'Leisure',
     budget: null,
+    budgetPlan: null,
     currency: getSettings().defaultCurrency,
     preferences: '',
     dayNotes: {},
@@ -279,6 +282,7 @@ export function createOption(input: OptionInput): TripOption {
     source: 'manual',
     recommendRank: null,
     recommendReason: '',
+    edited: [],
     ...input,
     id: randomUUID(),
     tripId: item.tripId,
@@ -300,7 +304,11 @@ function writeOption(o: TripOption): void {
   db.prepare('UPDATE options SET data = ?, item_id = ? WHERE id = ?').run(JSON.stringify(o), o.itemId, o.id)
 }
 
-export function updateOption(id: string, patch: Partial<OptionInput>): TripOption {
+/** Content fields whose user changes are tracked; status, package pick and AI ranking are not. */
+const TRACKED_FIELDS = ['title', 'provider', 'url', 'price', 'currency', 'priceUnit', 'rating', 'reviewCount', 'location', 'mode', 'imageUrl', 'startAt', 'endAt', 'pros', 'cons', 'notes', 'details', 'scores'] as const
+
+/** `by` tells who is changing it: the user (through the UI) or the assistant. */
+export function updateOption(id: string, patch: Partial<OptionInput>, by: 'user' | 'ai' = 'ai'): TripOption {
   const current = getOption(id)
   if (!current) throw new Error(`Option ${id} not found`)
   const next: TripOption = {
@@ -315,6 +323,15 @@ export function updateOption(id: string, patch: Partial<OptionInput>): TripOptio
     tripId: current.tripId,
     updatedAt: now()
   }
+  // A new location makes the old coordinates wrong; they are looked up again unless supplied.
+  if (patch.location !== undefined && patch.location !== current.location && patch.lat === undefined && patch.lng === undefined) {
+    next.lat = null
+    next.lng = null
+  }
+  if (by === 'user' && current.source === 'ai') {
+    const touched = TRACKED_FIELDS.filter((f) => JSON.stringify(current[f]) !== JSON.stringify(next[f]))
+    next.edited = [...new Set([...current.edited, ...touched])]
+  } else next.edited = current.edited
   writeOption(next)
   changed(current.tripId)
   return next
@@ -359,11 +376,12 @@ export function listMessages(tripId: string): ChatMessage[] {
 /** Like listMessages but keeps extracted attachment text, for rebuilding the model's context. */
 export function listMessagesFull(tripId: string): (Omit<ChatMessage, 'attachments'> & { attachments?: StoredAttachment[] })[] {
   const rows = db
-    .prepare('SELECT id, trip_id AS tripId, role, content, replies, attachments, created_at AS createdAt FROM messages WHERE trip_id = ? ORDER BY created_at, rowid')
-    .all(tripId) as (Omit<ChatMessage, 'replies' | 'attachments'> & { replies: string | null; attachments: string | null })[]
-  return rows.map(({ replies, attachments, ...m }) => ({
+    .prepare('SELECT id, trip_id AS tripId, role, content, replies, choice, attachments, created_at AS createdAt FROM messages WHERE trip_id = ? ORDER BY created_at, rowid')
+    .all(tripId) as (Omit<ChatMessage, 'replies' | 'choice' | 'attachments'> & { replies: string | null; choice: string | null; attachments: string | null })[]
+  return rows.map(({ replies, choice, attachments, ...m }) => ({
     ...m,
     ...(replies ? { replies: JSON.parse(replies) as string[] } : {}),
+    ...(choice ? { choice: JSON.parse(choice) as ChoiceRequest } : {}),
     ...(attachments ? { attachments: JSON.parse(attachments) as StoredAttachment[] } : {})
   }))
 }
@@ -376,6 +394,20 @@ export function addMessage(tripId: string, role: MessageRole, content: string, a
     role,
     content,
     attachments?.length ? JSON.stringify(attachments) : null,
+    msg.createdAt
+  )
+  return msg
+}
+
+/** Stores a pending choice as an assistant message; the question is its text. */
+export function addChoiceMessage(tripId: string, choice: ChoiceRequest): ChatMessage {
+  const msg: ChatMessage = { id: randomUUID(), tripId, role: 'assistant', content: choice.question, choice, createdAt: now() }
+  db.prepare('INSERT INTO messages (id, trip_id, role, content, choice, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(
+    msg.id,
+    tripId,
+    'assistant',
+    msg.content,
+    JSON.stringify(choice),
     msg.createdAt
   )
   return msg

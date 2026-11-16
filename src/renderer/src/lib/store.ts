@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { isFindPrompt } from '@shared/domain'
 import type { Item, OptionStatus, Trip, TripOption } from '@shared/types'
 
 interface TripState {
@@ -46,6 +47,8 @@ export interface OptionDraft {
 
 interface UiState {
   chatOpen: boolean
+  /** True while the assistant is working on a request; the trip view is locked meanwhile. */
+  assistantBusy: boolean
   pendingPrompt: string | null
   /** Bumps whenever the UI hands a prompt to the assistant, so the send can be animated. */
   askCue: { id: number; prompt: string } | null
@@ -54,6 +57,13 @@ interface UiState {
   /** Open modal count; the native research view hides while any modal is open. */
   modals: number
   tripDialog: boolean
+  /** Budget split dialog; `then` is the assistant request to send once it is saved or skipped. */
+  budgetDialog: { then: string | null } | null
+  /** Trips whose split prompt was skipped this session. */
+  budgetSkipped: Record<string, true>
+  openBudgetDialog: (then?: string | null) => void
+  closeBudgetDialog: () => void
+  skipBudget: (tripId: string) => void
   setTripDialog: (open: boolean) => void
   setChatOpen: (open: boolean) => void
   askAssistant: (prompt: string) => void
@@ -66,15 +76,29 @@ interface UiState {
 
 export const useUi = create<UiState>((set, get) => ({
   chatOpen: true,
+  assistantBusy: false,
   pendingPrompt: null,
   askCue: null,
   editingOptionId: null,
   draft: null,
   modals: 0,
   tripDialog: false,
+  budgetDialog: null,
+  budgetSkipped: {},
+  openBudgetDialog: (then = null) => set({ budgetDialog: { then } }),
+  closeBudgetDialog: () => set({ budgetDialog: null }),
+  skipBudget: (tripId) => set({ budgetSkipped: { ...get().budgetSkipped, [tripId]: true } }),
   setTripDialog: (tripDialog) => set({ tripDialog }),
   setChatOpen: (chatOpen) => set({ chatOpen }),
-  askAssistant: (prompt) => set({ chatOpen: true, pendingPrompt: prompt, askCue: { id: Date.now(), prompt } }),
+  askAssistant: (prompt) => {
+    const trip = useTrip.getState().trip
+    // Finding options without a budget split lets one hotel eat the whole budget, so set the split first.
+    if (trip && isFindPrompt(prompt) && !trip.budgetPlan && !get().budgetSkipped[trip.id]) {
+      set({ budgetDialog: { then: prompt } })
+      return
+    }
+    set({ chatOpen: true, pendingPrompt: prompt, askCue: { id: Date.now(), prompt } })
+  },
   consumePrompt: () => {
     const p = get().pendingPrompt
     if (p) set({ pendingPrompt: null })

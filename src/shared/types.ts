@@ -18,6 +18,15 @@ export interface Stop {
 
 export type StopInput = Partial<Omit<Stop, 'id'>>
 
+/** A soft spending range for one part of the trip, in the trip currency. */
+export interface BudgetRange {
+  min: number
+  max: number
+}
+
+/** How the trip budget is set aside across travel, stays and activities. Food and shopping are left out on purpose. */
+export type BudgetPlan = Record<ItemKind, BudgetRange>
+
 export interface Trip {
   id: string
   name: string
@@ -28,6 +37,8 @@ export interface Trip {
   children: number
   tripType: string
   budget: number | null
+  /** Null until the user (or the assistant, with the user's pick) has set the split. */
+  budgetPlan: BudgetPlan | null
   currency: string
   preferences: string
   weights: ScoreWeights
@@ -86,6 +97,8 @@ export interface TripOption {
   status: OptionStatus
   selected: boolean
   source: 'manual' | 'ai'
+  /** Fields of an AI-suggested option that the user later changed. */
+  edited: string[]
   /** The assistant's pick order within its need (1 = best); how many are shown is capped by the number of options. */
   recommendRank: number | null
   /** Why the assistant recommends it, for this trip. */
@@ -132,6 +145,25 @@ export interface AttachmentInput extends Attachment {
   images?: { mediaType: string; data: string }[]
 }
 
+export interface ChoiceOption {
+  label: string
+  detail?: string
+  /** Suggested amount (e.g. nights) when the request has a unit. */
+  amount?: number
+}
+
+/** A decision the assistant needs from the user before it continues. */
+export interface ChoiceRequest {
+  question: string
+  multiple: boolean
+  options: ChoiceOption[]
+  /** When set (e.g. "nights"), every picked option gets an amount the user can adjust. */
+  unit?: string
+  /** Amounts should add up to this (e.g. the trip's nights). */
+  total?: number
+  allowCustom: boolean
+}
+
 export interface ChatMessage {
   id: string
   tripId: string
@@ -139,6 +171,8 @@ export interface ChatMessage {
   content: string
   /** Tappable answers the assistant offered after this message. */
   replies?: string[]
+  /** Set when the assistant is waiting for the user to pick; content holds the question. */
+  choice?: ChoiceRequest
   attachments?: Attachment[]
   createdAt: string
 }

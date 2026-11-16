@@ -26,6 +26,7 @@ import { TopBar } from '@/components/TopBar'
 import { TripDialog } from '@/components/TripDialog'
 import { ChatPanel } from '@/components/ChatPanel'
 import { OptionDialog } from '@/components/OptionDialog'
+import { BudgetPlanDialog } from '@/components/BudgetPlanDialog'
 import { Button, Tip } from '@/components/ui'
 import { useMode } from '@/lib/settings'
 import { useTrip, useUi } from '@/lib/store'
@@ -110,6 +111,7 @@ export default function TripLayout() {
         }}
       />
       <OptionDialog />
+      <BudgetPlanDialog />
     </>
   )
 }
@@ -144,6 +146,10 @@ function AiLayout({ trip }: { trip: Trip }) {
   const [resizing, setResizing] = useState(false)
   const rowRef = useRef<HTMLDivElement>(null)
   const { chatWidth, view } = layout
+  const busy = useUi((s) => s.assistantBusy)
+  const pathRef = useRef(pathname)
+  pathRef.current = pathname
+  const originRef = useRef<string | null>(null)
   const [notice, setNotice] = useState<{ text: string; back?: string } | null>(null)
   const [flashTab, setFlashTab] = useState<string | null>(null)
   const noticeTimer = useRef<number>(0)
@@ -208,13 +214,29 @@ function AiLayout({ trip }: { trip: Trip }) {
     ].filter((t) => t.show || t.to === here)
   }, [items, options, trip.startDate, trip.endDate, here])
 
+  // While the assistant works the trip view is locked; when it finishes, go back to where the request came from.
+  useEffect(() => {
+    if (busy) {
+      originRef.current = pathRef.current
+      return
+    }
+    const origin = originRef.current
+    originRef.current = null
+    if (!origin) return
+    const tab = tabs.find((t) => t.to === (origin.split('/')[3] ?? ''))?.label ?? null
+    if (origin !== pathRef.current) navigate(origin)
+    announce(tab, 'Done. Here is what I found')
+    // only on the busy transition
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy])
+
   // When the assistant starts researching, bring its browser into view, and say so.
   useEffect(() => {
     if (!agentBrowsing) return
     const wasChat = view === 'chat'
     if (wasChat) setView('split')
     if (here !== 'browse') {
-      announce('Browser', 'The assistant opened the browser to research', here)
+      announce('Browser', 'The assistant opened the browser to research')
       navigate('browse')
     } else if (wasChat) announce(null, 'Showing the trip next to the chat')
     // only on the false -> true transition
@@ -277,7 +299,7 @@ function AiLayout({ trip }: { trip: Trip }) {
 
         <section className={cn('@container min-w-0 flex-col overflow-hidden rounded-3xl border border-sand-200 bg-white shadow-lift', view === 'chat' ? 'hidden' : 'flex flex-1')}>
           <div className="flex shrink-0 items-center gap-1 border-b border-sand-200 px-3">
-            <nav className="no-scrollbar flex items-center overflow-x-auto">
+            <nav className="no-scrollbar flex items-center overflow-x-auto" inert={busy}>
               {tabs.map(({ to, label, end }) => (
                 <NavLink
                   key={label}
@@ -310,11 +332,16 @@ function AiLayout({ trip }: { trip: Trip }) {
                   </button>
                 </div>
               )}
-              {agentBrowsing && here !== 'browse' && (
-                <Link to="browse" className="mr-1 flex items-center gap-2 rounded-full bg-ocean-50 px-3 py-1 text-xs font-medium text-ocean-700">
-                  <span className="size-2 animate-pulse rounded-full bg-ocean-500" /> Browsing live
-                </Link>
+              {busy && (
+                <div role="status" className="mr-1 flex items-center gap-2 rounded-full bg-ink-900 py-1 pr-1 pl-3 text-xs font-medium text-white shadow-card">
+                  <Loader2 className="size-3.5 animate-spin" />
+                  <span className="hidden @3xl:inline">Working on your plan. The view is locked until it is done</span>
+                  <button onClick={() => void window.api.chat.stop(trip.id)} className="rounded-full bg-white/15 px-2.5 py-1 transition hover:bg-white/25">
+                    Stop
+                  </button>
+                </div>
               )}
+              <div className="flex items-center gap-1" inert={busy}>
               <Tip content="Edit trip details">
                 <Button variant="ghost" size="icon" aria-label="Edit trip details" onClick={() => setTripDialog(true)}>
                   <Pencil />
@@ -332,10 +359,11 @@ function AiLayout({ trip }: { trip: Trip }) {
                   {view === 'canvas' ? <Minimize2 /> : <Maximize2 />}
                 </Button>
               </Tip>
+              </div>
             </div>
           </div>
           <main className="min-h-0 flex-1 overflow-auto">
-            <div key={here} className="h-full animate-fade-in">
+            <div key={here} className="h-full animate-fade-in" inert={busy}>
               <Outlet />
             </div>
           </main>
@@ -416,22 +444,22 @@ function ClassicLayout({ trip }: { trip: Trip }) {
 
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-y border-sand-200 bg-white px-8 py-3 text-sm text-ink-700">
-            <span className="flex items-center gap-1.5">
-              <MapPin className="size-4 text-ocean-600" />
+          <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-y border-sand-200 bg-white px-6 py-1.5 text-xs text-ink-600">
+            <span className="flex items-center gap-1">
+              <MapPin className="size-3.5 text-ocean-600" />
               {trip.destinations.join(' · ') || <span className="text-ink-400">Add a destination</span>}
             </span>
-            <span className="flex items-center gap-1.5">
-              <CalendarDays className="size-4 text-ocean-600" />
+            <span className="flex items-center gap-1">
+              <CalendarDays className="size-3.5 text-ocean-600" />
               {formatDateRange(trip.startDate, trip.endDate)}
               {nights != null && <span className="text-ink-400">· {nights} nights</span>}
             </span>
-            <span className="flex items-center gap-1.5">
-              <Users className="size-4 text-ocean-600" />
+            <span className="flex items-center gap-1">
+              <Users className="size-3.5 text-ocean-600" />
               {trip.adults + trip.children} traveller{trip.adults + trip.children === 1 ? '' : 's'}
             </span>
-            <span className="flex items-center gap-2">
-              <Wallet className="size-4 text-ocean-600" />
+            <span className="flex items-center gap-1.5">
+              <Wallet className="size-3.5 text-ocean-600" />
               <span className="font-semibold text-ink-900">{formatMoney(packageTotal, trip.currency)}</span>
               {trip.budget != null && (
                 <>
@@ -442,10 +470,10 @@ function ClassicLayout({ trip }: { trip: Trip }) {
                 </>
               )}
             </span>
-            <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setTripDialog(true)}>
+            <Button variant="ghost" size="sm" className="ml-auto h-7 text-xs" onClick={() => setTripDialog(true)}>
               <Pencil /> Edit trip
             </Button>
-            <Button variant="outline" size="sm" disabled={pdf.exporting} onClick={() => void pdf.run()}>
+            <Button variant="outline" size="sm" className="h-7 text-xs" disabled={pdf.exporting} onClick={() => void pdf.run()}>
               {pdf.exporting ? <Loader2 className="animate-spin" /> : <FileDown />} Export PDF
             </Button>
           </div>

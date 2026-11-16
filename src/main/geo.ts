@@ -37,8 +37,12 @@ export async function locateOptions(optionIds: string[]): Promise<number> {
     const o = repo.getOption(id)
     if (!o || (o.lat != null && o.lng != null)) continue
     const trip = repo.getTrip(o.tripId)
-    const place = trip?.destinations[0] ?? ''
-    const candidates = [o.location && `${o.location}, ${place}`, `${o.title}, ${place}`, o.location].filter(Boolean) as string[]
+    const item = repo.getItem(o.itemId)
+    // Prefer the stop the need belongs to, so a stay in a second base is not searched near the first.
+    const place = trip?.stops.find((s) => s.id === item?.stopId)?.name ?? trip?.destinations[0] ?? ''
+    // A flight or train title is not a place; only its location can be searched.
+    const byTitle = item?.kind !== 'transport'
+    const candidates = [o.location && `${o.location}, ${place}`, byTitle && `${o.title}, ${place}`, o.location].filter(Boolean) as string[]
     for (const q of candidates) {
       const hit = await lookup(q).catch(() => null)
       if (hit) {
@@ -49,4 +53,25 @@ export async function locateOptions(optionIds: string[]): Promise<number> {
     }
   }
   return found
+}
+
+const tried = new Set<string>()
+const timers = new Map<string, ReturnType<typeof setTimeout>>()
+
+/** Puts options on the map as they are added or changed, without waiting for the Map tab to be open. */
+export function watchOptionLocations(): void {
+  repo.dataEvents.on('changed', (tripId: string) => {
+    clearTimeout(timers.get(tripId))
+    timers.set(
+      tripId,
+      setTimeout(() => {
+        const todo = repo
+          .listOptions(tripId)
+          .filter((o) => o.status !== 'rejected' && (o.lat == null || o.lng == null) && (o.location || o.title))
+          .filter((o) => !tried.has(`${o.id}|${o.location}|${o.title}`))
+        for (const o of todo) tried.add(`${o.id}|${o.location}|${o.title}`)
+        if (todo.length) void locateOptions(todo.map((o) => o.id)).catch(() => undefined)
+      }, 800)
+    )
+  })
 }

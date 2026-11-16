@@ -7,6 +7,7 @@ import type { Attachment, AttachmentInput, ChatMessage, Trip } from '@shared/typ
 import { useTrip, useUi } from '@/lib/store'
 import { ACCEPT, MAX_ATTACHMENTS, processFile } from '@/lib/attachments'
 import { Button, Tip } from './ui'
+import { ChoiceCard } from './ChoiceCard'
 import { cn } from '@/lib/utils'
 
 type Row = { kind: 'msg'; m: ChatMessage } | { kind: 'acts'; items: ChatMessage[]; id: string }
@@ -30,6 +31,16 @@ function offeredReplies(messages: ChatMessage[]): string[] {
     if (m.role === 'assistant' && m.replies?.length) return m.replies
   }
   return []
+}
+
+/** A choice card stays open until the user answers it. */
+function openChoiceId(messages: ChatMessage[]): string | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]
+    if (m.role === 'user') return null
+    if (m.role === 'assistant' && m.choice) return m.id
+  }
+  return null
 }
 
 export const Orb = ({ className }: { className?: string }) => (
@@ -111,6 +122,11 @@ export function ChatPanel({
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
   }, [messages, streaming, busy, showPending])
 
+  useEffect(() => {
+    useUi.setState({ assistantBusy: busy })
+  }, [busy])
+  useEffect(() => () => useUi.setState({ assistantBusy: false }), [])
+
   const send = useCallback(
     async (text: string, atts: AttachmentInput[] = []) => {
       const t = text.trim()
@@ -175,6 +191,7 @@ export function ChatPanel({
 
   const rows = useMemo(() => toRows(messages), [messages])
   const replies = busy ? [] : offeredReplies(messages)
+  const openChoice = busy ? null : openChoiceId(messages)
   const empty = !messages.length && !streaming && !busy && !showPending
   const starters = items.length
     ? ['Compare my shortlist and recommend', 'Plan the days', 'Research real stays on the web and add the best 3']
@@ -249,7 +266,10 @@ export function ChatPanel({
             row.kind === 'acts' ? (
               <Activity key={row.id} items={row.items} live={busy && !streaming && !showPending && i === rows.length - 1} />
             ) : (
-              <Message key={row.m.id} message={row.m} first={rows[i - 1]?.kind !== 'msg' || (rows[i - 1] as { m: ChatMessage }).m.role !== row.m.role} />
+              <div key={row.m.id} className="space-y-3">
+                <Message message={row.m} first={rows[i - 1]?.kind !== 'msg' || (rows[i - 1] as { m: ChatMessage }).m.role !== row.m.role} />
+                {row.m.choice && row.m.id === openChoice && <ChoiceCard choice={row.m.choice} onSubmit={(t) => void send(t)} />}
+              </div>
             )
           )}
 

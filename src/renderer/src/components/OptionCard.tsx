@@ -76,7 +76,7 @@ export function OptionCard({
           )}
           {option.source === 'ai' && (
             <span className="ml-auto flex shrink-0 items-center gap-1 text-ocean-600">
-              <Bot className="size-3" /> AI
+              <Bot className="size-3" /> AI{option.edited.length > 0 && ' · edited'}
             </span>
           )}
         </div>

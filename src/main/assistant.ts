@@ -1,9 +1,9 @@
 import * as repo from './db'
 import * as browser from './browser'
 import { streamChat, type LlmMessage, type ToolSpec } from './llm'
-import { CRITERIA, optionTotal } from '../shared/domain'
+import { CRITERIA, formatCompact, formatRange, nightsBetween, optionTotal } from '../shared/domain'
 import { planIssues, sortedStops } from '../shared/route'
-import type { AttachmentInput, ChatEvent, ItemInput, OptionInput, StopInput, Trip, TripInput } from '../shared/types'
+import type { AttachmentInput, BudgetPlan, BudgetRange, ChatEvent, ItemInput, ItemKind, OptionInput, StopInput, Trip, TripInput, TripOption } from '../shared/types'
 import type { StoredAttachment } from './db'
 
 const MAX_STEPS = 40
@@ -18,9 +18,9 @@ const optionProps = {
   mode: { type: 'string', enum: ['flight', 'train', 'bus', 'car', 'ferry', 'other'], description: 'Transport options only' },
   imageUrl: { type: 'string', description: "A representative photo URL (https), e.g. the page's og:image. Never invent one." },
   url: { type: 'string', description: 'Source page URL (use the page you actually read)' },
-  price: { type: 'number' },
+  price: { type: 'number', description: 'Price in the trip currency for the WHOLE travelling party when the site shows a party total; otherwise the per-unit price that matches priceUnit. Never put a per-person figure under "total".' },
   currency: { type: 'string', description: 'ISO code, default to trip currency' },
-  priceUnit: { type: 'string', enum: ['total', 'per_person', 'per_night', 'per_person_per_night'] },
+  priceUnit: { type: 'string', enum: ['total', 'per_person', 'per_night', 'per_person_per_night'], description: '"total" = price already covers everyone (and every night). "per_person"/"per_person_per_night" are multiplied by the number of travellers by the app. For a hotel priced per room per night use per_night with the rate for all rooms needed.' },
   rating: { type: 'number', description: 'Rating on a 0–5 scale (convert /10 ratings)' },
   reviewCount: { type: 'number' },
   location: { type: 'string', description: 'Area or address, specific enough to find on a map' },
@@ -33,7 +33,7 @@ const optionProps = {
   notes: { type: 'string' },
   recommendRank: { type: 'number', description: 'Your pick order within this need: 1 = best. See the recommendation rules. 0 clears it.' },
   recommendReason: { type: 'string', description: '1-2 sentences: why this fits THIS trip (preferences, budget, dates, must-haves) and what you trade off versus the others' },
-  details: { type: 'object', additionalProperties: { type: 'string' }, description: 'Extra facts, e.g. baggage, room type, duration, cancellation' },
+  details: { type: 'object', additionalProperties: { type: 'string' }, description: 'Extra facts, e.g. baggage, room type and number of rooms, duration, cancellation' },
   scores: {
     type: 'object',
     description: '0–10 judgement scores',
@@ -54,7 +54,17 @@ const itemProps = {
   to: { type: 'string', description: 'Transport legs: where to (a city or a stop name)' }
 }
 
+const rangeProp = { type: 'object', properties: { min: { type: 'number' }, max: { type: 'number' } }, required: ['min', 'max'] }
+
+const KIND_LABEL: Record<ItemKind, string> = { transport: 'Travel', stay: 'Stay', activity: 'Activities' }
+
 const PLAN_TOOLS: ToolSpec[] = [
+  fn(
+    'set_budget_plan',
+    'Save how the trip budget is set aside: a soft min–max range (trip currency) for travel, stays and activities. Food and shopping are not part of it. Call it once the user has picked a variation or told you their own split.',
+    { transport: rangeProp, stay: rangeProp, activity: rangeProp },
+    ['transport', 'stay', 'activity']
+  ),
   fn('update_trip', 'Update the trip basics (dates, travellers, destinations, budget, preferences, scoring weights).', {
     name: { type: 'string' },
     destinations: { type: 'array', items: { type: 'string' } },
@@ -154,8 +164,79 @@ const REPLY_TOOL = fn(
   ['replies']
 )
 
-const TOOLS = [...PLAN_TOOLS, ...BROWSER_TOOLS, REPLY_TOOL]
+const CHOICE_TOOL = fn(
+  'ask_choice',
+  'Show the user a choice card and STOP: your turn ends here and their pick arrives as the next message. Use it for decisions that everything else depends on (the budget split, which places to base in, how many nights in each), not for details you can decide yourself. Put the question in `question`; do not repeat the options in your text and do not also call suggest_replies.',
+  {
+    question: { type: 'string', description: 'One short question, e.g. "Where should we base ourselves?"' },
+    multiple: { type: 'boolean', description: 'True when the user may pick several options (e.g. several places); false for exactly one' },
+    options: {
+      type: 'array',
+      description: '2–6 concrete candidates',
+      items: {
+        type: 'object',
+        properties: {
+          label: { type: 'string', description: 'Short name, e.g. "North Goa (Candolim)"' },
+          detail: { type: 'string', description: 'One line on why it fits this trip' },
+          amount: { type: 'number', description: 'Your suggested amount for this option when `unit` is set, e.g. 3 nights' }
+        },
+        required: ['label']
+      }
+    },
+    unit: { type: 'string', description: 'Set to "nights" (stays) or "days" (activities) so the user can set how long for each pick. Omit when no amount is needed.' },
+    total: { type: 'number', description: 'With unit: how many nights/days the picks should add up to (the trip length), when known' },
+    allowCustom: { type: 'boolean', description: 'Let the user add their own option. Default true.' }
+  },
+  ['question', 'options']
+)
+
+const TOOLS = [...PLAN_TOOLS, ...BROWSER_TOOLS, REPLY_TOOL, CHOICE_TOOL]
 const BROWSER_TOOL_NAMES = new Set(BROWSER_TOOLS.map((t) => t.function.name))
+
+/** "2 adults, 1 child" — the party every search and price must cover. */
+const partyText = (trip: Trip): string => {
+  const a = Math.max(1, trip.adults || 0)
+  const c = trip.children || 0
+  return `${a} adult${a === 1 ? '' : 's'}${c ? `, ${c} child${c === 1 ? '' : 'ren'}` : ''}`
+}
+
+/** What is already in the package (chosen or booked) per part of the trip. */
+function chosenByKind(trip: Trip, items: { id: string; kind: ItemKind }[], options: TripOption[]): Record<ItemKind, number> {
+  const kinds = new Map(items.map((i) => [i.id, i.kind]))
+  const sums: Record<ItemKind, number> = { transport: 0, stay: 0, activity: 0 }
+  for (const o of options) {
+    const kind = kinds.get(o.itemId)
+    if (kind && (o.selected || o.status === 'booked')) sums[kind] += optionTotal(o, trip) ?? 0
+  }
+  return sums
+}
+
+function parseRange(v: unknown, label: string): BudgetRange {
+  const r = (v ?? {}) as Record<string, unknown>
+  const a = Number(r.min)
+  const b = Number(r.max)
+  if (!Number.isFinite(a) || !Number.isFinite(b) || a < 0 || b <= 0) throw new Error(`${label} needs a numeric min and max`)
+  return { min: Math.round(Math.min(a, b)), max: Math.round(Math.max(a, b)) }
+}
+
+/** Flags an option far above its part of the budget so the model can swap it before the user sees it. */
+function budgetWarning(trip: Trip, kind: ItemKind, option: TripOption): string | null {
+  const range = trip.budgetPlan?.[kind]
+  const total = optionTotal(option, trip)
+  if (!range || total == null) return null
+  const cur = option.currency
+  if (kind === 'stay') {
+    const stayNights = Math.max(1, nightsBetween(option.startAt, option.endAt) ?? 1)
+    const tripNights = Math.max(1, nightsBetween(trip.startDate, trip.endDate) ?? stayNights)
+    const perNight = total / stayNights
+    const cap = range.max / tripNights
+    if (perNight > cap * 1.2) return `${formatCompact(perNight, cur)}/night is well above the stays budget (${formatRange(range, cur)} over ${tripNights} nights, about ${formatCompact(cap, cur)}/night). Replace it with a cheaper stay, or say clearly that it is a stretch.`
+    return null
+  }
+  const limit = kind === 'transport' ? range.max * 0.6 : range.max * 0.5
+  if (total > limit) return `${formatCompact(total, cur)} takes most of the ${KIND_LABEL[kind].toLowerCase()} budget (${formatRange(range, cur)}). Prefer a cheaper option, or say clearly that it is a stretch.`
+  return null
+}
 
 function briefStatus(trip: Trip): string {
   const missing = [
@@ -165,7 +246,13 @@ function briefStatus(trip: Trip): string {
     !trip.preferences.trim() && 'preferences / vibe'
   ].filter(Boolean)
   const placeholder = trip.name === 'New trip' ? ' The trip name is still the placeholder "New trip" — give it a short evocative name with update_trip.' : ''
-  return `${missing.length ? `Still unknown: ${missing.join(', ')}.` : 'All trip basics are known.'}${placeholder}`
+  const split =
+    trip.budget != null && !trip.budgetPlan
+      ? ' The budget split (travel / stay / activities ranges) is NOT set yet: follow the Budget split rules before researching or adding any option.'
+      : trip.budgetPlan
+        ? ' The budget split is set (see plan.budget.split); keep options close to it.'
+        : ''
+  return `${missing.length ? `Still unknown: ${missing.join(', ')}.` : 'All trip basics are known.'}${split}${placeholder}`
 }
 
 function systemPrompt(tripId: string): string {
@@ -181,6 +268,7 @@ function systemPrompt(tripId: string): string {
       endDate: trip.endDate,
       adults: trip.adults,
       children: trip.children,
+      travellers: Math.max(1, (trip.adults || 0) + (trip.children || 0)),
       tripType: trip.tripType,
       budget: trip.budget,
       currency: trip.currency,
@@ -188,6 +276,7 @@ function systemPrompt(tripId: string): string {
       weights: trip.weights,
       dayNotes: trip.dayNotes
     },
+    budget: { total: trip.budget, split: trip.budgetPlan, chosenSoFar: chosenByKind(trip, items, options) },
     stops: sortedStops(trip).map((s) => ({ id: s.id, name: s.name, startDate: s.startDate, endDate: s.endDate, notes: s.notes || undefined })),
     planChecks: planIssues(trip, items, options).map((i) => i.text),
     items: items.map((i) => ({
@@ -246,21 +335,43 @@ Brief status: ${briefStatus(trip)} Travellers default to 2 adults until the user
 Conversation (the user chats with you next to a live trip board, like with a friendly travel expert — not a form):
 - When the user describes a trip, first capture everything they said with update_trip (convert relative dates to YYYY-MM-DD using today's date) and add the needs they asked for with add_item. A whole trip means transport + stay + activities; "just a hotel" means only a stay.
 - Then ask at most two short questions about what is still unknown and matters most (dates, travellers, budget, vibe). Never ask for what you were already told. Don't interrogate: once the basics are enough, move on and suggest or research.
-- ALWAYS end your turn by calling suggest_replies with 2–5 short tappable replies: likely answers to your question (e.g. "Dec 20–24", "₹1–1.5 lakh", "Relaxed beach") or the best next steps (e.g. "Find stays", "Plan flights", "Plan the days"). Don't repeat them in your text.
+- ALWAYS end your turn by calling suggest_replies with 2–5 short tappable replies: likely answers to your question (e.g. "Dec 20–24", "₹1–1.5 lakh", "Relaxed beach") or the best next steps (e.g. "Find stays", "Plan flights", "Plan the days"). Don't repeat them in your text. The exception is a turn that ends with ask_choice (see Decisions below), which replaces suggest_replies.
 - Keep messages short and warm: while gathering the brief, at most ~60 words, no tables, no emoji, no rough budget breakdowns. Save detail for when you present options.
 
 Scope (very important): do exactly what was asked, nothing more.
 - A request about one need or one kind ("Find stays for …", "Find transport options for …", "Find activities for …", "Fill in the details of …") is handled for that need and kind only. Asked for stays: research stays only, never flights, transfers or activities, and never announce that you will research other things "at the same time". Other empty needs in the plan are not a to-do list for this request; at most offer them as a next-step reply (e.g. "Find flights").
 - Work across stays, transport and activities together only when the user asks for the whole trip or package ("plan my whole trip", "build the package", "plan everything").
 
+Travellers: search and price for the WHOLE party (very, very important):
+- The trip is for the adults and children in plan.trip (plan.trip.travellers people in total). Every search, price and comparison must cover that whole party, never one person. Mention the party once in your text (e.g. "for 2 adults and 1 child").
+- On a booking site, set the travellers in the search form before reading prices: flights and trains need passengers = adults and children (use the separate adults/children selectors when the site has them); hotels need adults, children and enough rooms (assume one room per two adults, plus a family room or extra bed for children, unless the user said otherwise) and the exact check-in/check-out dates; tours need tickets for everyone. Use browser_fill and browser_click for this, and check the page text afterwards to confirm the traveller count was applied. If a site would not accept it, say so and state how you adjusted.
+- Record prices correctly: when the site shows a total for the party, set price to that total with priceUnit "total". When it only shows a per-person fare, set the per-person price with priceUnit "per_person" (or "per_person_per_night"); the app multiplies by the number of travellers. For a room priced per night, price = the nightly rate for all rooms needed with priceUnit "per_night", and put the rooms in details (e.g. Rooms: "2 rooms"). Never store a one-person price under "total". Children's fares: use the site's child fare when it shows one, otherwise count them as adults.
+- The budget split ranges are for the whole party, so compare party totals to them.
+
+Budget split: set money aside before searching for anything (very important):
+- A trip's budget covers three things only: travel (transport), stays and activities/experiences. Food and shopping are planned separately and are NOT part of the split. Each part gets a RANGE (min–max), never an exact figure, e.g. for a ₹3 lakh, 20-day trip: travel ₹80k–1.2L, stays ₹1.3–1.7L, activities ₹40–60k. Reason from the destination, trip length, travellers, trip type and preferences: long-haul flights eat more than a train, a beach trip leans on stays, an adventure trip on activities. Without a split a single hotel can swallow the whole budget.
+- No budget yet: ask for it first with ask_choice (multiple false, no unit, 3–4 typical total budgets for this kind of trip in the trip currency, allowCustom true). Then continue below.
+- Budget known but no split yet (plan.budget.split is null) and you are about to find or add anything for a stay, transport or activity, or plan the whole trip: FIRST call ask_choice (multiple false, no unit, allowCustom false) with exactly 3 variations of the split, such as "Comfort-first stay", "Balanced", "Experience-first". label = the name; detail = all three ranges in one line, e.g. "Travel ₹80k–1.2L · Stay ₹1.3–1.7L · Activities ₹40–60k". The mid-points of each variation should add up to about the budget. One short sentence before the card, then stop. This comes before the places decision.
+- When the answer arrives ("My choice: Balanced" or "You pick for me"), call set_budget_plan with that variation's ranges (the numbers are in the card you showed; if you were told to pick, take Balanced), then go on with the work you were asked for. Never ask again once the split is set. If the user later changes the budget or asks you to propose or rebalance the split (\"Propose a budget split for this trip.\"), propose three variations again. If they dictate a split themselves ("keep a lakh for travel"), call set_budget_plan with ranges around their figures, no card.
+- Then stay close to it, without being rigid: a stay is judged per night (the stays range divided by the trip's nights, shared across stops), transport by the total of all its legs, activities by the total. Shortlist options mostly inside the range; a stretch pick up to about 15% above is fine when clearly better, labelled as a stretch in its notes; nothing far above. Tool results can carry a budgetWarning: act on it by swapping in a better-priced option rather than ignoring it.
+- Never take money from one part for another silently. If good options really cost more than the range, say so and offer to rebalance with suggest_replies.
+
+Decisions: ask first when the answer reshapes everything after it (very important):
+- Some choices are foundations: WHICH PLACES the trip is based in and HOW MANY nights/days each gets. Stays, transfers and activities all depend on them, so never decide them silently. When they are not settled yet, call ask_choice with 3–5 concrete candidate places (label, one-line detail on why it fits this trip, and a suggested amount of nights), multiple true, unit "nights" (or "days" for activities), total set to the trip's nights when the dates are known, allowCustom true. Add at most one short sentence of text before it, then stop: your turn ends with the card. If the trip length itself is unknown, first call ask_choice (multiple false, no unit) with typical lengths.
+- A place is settled when the user named it, when stops already exist in the plan for it, or when their answer to a choice card arrived. A single small destination (one town, one island) is settled too: just proceed.
+- The user's answer arrives as a normal message such as "My choice: North Goa (3 nights), South Goa (2 nights)" or "You pick for me". Treat it as confirmation and carry on straight away without asking again: record the places with add_stop (contiguous dates) and their stay needs, then research the work you were asked for. If they said you pick, choose what you would recommend and say so in one line.
+- Activities depend on places too: "Find activities for …" or planning the days when the plan has no stops and several areas are possible needs the same card first (use unit "days" or no unit). Once places exist, find activities per stop without asking.
+- Everything else is yours to decide autonomously, without asking: which hotels, flights, trains or activities to shortlist, their order, scores, recommendations, check-in times. Don't use ask_choice for those, and don't ask twice for the same thing. One card per decision, never a stack of cards.
+- Do not call suggest_replies in the same turn as ask_choice.
+
 Finding stays: places first, then hotels (intelligent, in this order):
-1. Places. If the stay request is for a trip of more than one night, or for a broad destination (a country, region or island group like "Greece"), and the stay need is not yet tied to specific places: decide the best cities/areas to base in. Reason from the dates, trip type, travellers, preferences and budget, what is worth seeing, and how places connect (road, rail, ferry, flights, travel times). Pick one base or several and split the nights sensibly. Record them with add_stop (contiguous dates covering the trip; if dates are unknown, say the nights you would spend in each and ask for dates), then give each stop its own stay need with add_item (kind stay, stopId, dates) and remove the generic need (e.g. "Stay in Greece") with remove_item, or reuse it with update_item. Explain the choice in 2–4 short bullets: why each place and how many nights. Do not search for hotels yet; end with suggest_replies such as "Find hotels in these places", "Use a single base", "Suggest different places".
-2. Hotels. Once stops exist (or the user confirms the places), research hotels for each stop's stay need: 2–3 strong options per place in the right neighbourhood for what they want, added with add_option and the stop's check-in/check-out as startAt/endAt.
+1. Places. If the stay request is for a trip of more than one night, or for a broad destination (a country, region or island group like "Greece"), and the stay need is not yet tied to specific places: first reason about the best cities/areas to base in, from the dates, trip type, travellers, preferences and budget, what is worth seeing, and how places connect (road, rail, ferry, flights, travel times). Then do NOT call add_stop yet: put your candidates and suggested nights on an ask_choice card (see Decisions) and let the user pick the places and nights. Only after their answer record them with add_stop (contiguous dates covering the trip; if dates are unknown, use the nights and ask for dates), give each stop its own stay need with add_item (kind stay, stopId, dates) and remove the generic need (e.g. "Stay in Greece") with remove_item, or reuse it with update_item.
+2. Hotels. Right after the places are confirmed (the user's answer to the card) go on to research hotels for each stop's stay need without asking again: 2–3 strong options per place in the right neighbourhood for what they want, added with add_option and the stop's check-in/check-out as startAt/endAt. If stops already existed, start here.
 3. A one-night trip or a single small place skips step 1: go straight to hotels and name the best area in the notes.
 
 Routes, bases and transfers (very important):
 - A trip with any night away needs a deliberate stay plan. Decide WHERE to base before searching hotels. Look at where the activities are and the travel times between them, then choose one base or several. For 3+ nights consider splitting across 2 bases when the sights are far apart (e.g. North Goa 3 nights + South Goa 2 nights); keep one base when moving costs more than it gives. Even a 1-night trip needs this decision, and for a day trip say why no stay is needed (or where to leave luggage / a day-use room).
-- Model it as stops: call add_stop for each base (name, startDate = check-in day, endDate = check-out day; contiguous, so each startDate equals the previous endDate). Then add a stay need per stop with add_item (kind stay, stopId, startDate, endDate). When planning the whole trip (describing a new trip, "plan my whole trip"), also add a transport need for EVERY leg: arrival (from the travellers' origin to the first stop), a transfer between each pair of consecutive stops (from, to, startDate = the move day), and departure home (from the last stop), and put activities under their stop (stopId, startDate). When the request is only about stays, add just the stops and stay needs.
+- Model it as stops: once the places are confirmed (by the user's words or a choice card), call add_stop for each base (name, startDate = check-in day, endDate = check-out day; contiguous, so each startDate equals the previous endDate). Then add a stay need per stop with add_item (kind stay, stopId, startDate, endDate). When planning the whole trip (describing a new trip, "plan my whole trip"), also add a transport need for EVERY leg: arrival (from the travellers' origin to the first stop), a transfer between each pair of consecutive stops (from, to, startDate = the move day), and departure home (from the last stop), and put activities under their stop (stopId, startDate). When the request is only about stays, add just the stops and stay needs.
 - For stays set startAt/endAt as full date-times with real check-in/out times (e.g. 2026-12-20T14:00 and 2026-12-22T11:00) and priceUnit per_night. For flights, trains, buses, cabs and ferries set mode, startAt (departure) and endAt (arrival) as date-times, put From/To (airports or stations), Duration and Baggage in details, and the total price.
 - Explain the route choice in 2–3 lines and offer alternatives with suggest_replies (e.g. "One base instead", "Add a third stop").
 - Getting there is only half the trip: whenever travel is part of the request, plan BOTH the way there and the way back home as separate transport needs (titles like "Home → Athens" and "Athens → Home", with their own dates), and never leave the return out. A one-way request ("just a flight to Athens") is the only exception, then mention the return is not planned.
@@ -272,7 +383,7 @@ Attachments:
 - Then say what you extracted, what was unclear or unreadable, and any conflict with the existing plan.
 
 How to work:
-- Be proactive. When the user asks you to suggest, find, plan or compare something specific, act immediately with sensible assumptions based on the trip type, travellers and dates — don't ask for preferences first. State assumptions briefly and offer to refine.
+- Be proactive. When the user asks you to suggest, find, plan or compare something specific, act immediately with sensible assumptions based on the trip type, travellers and dates — don't ask for preferences first. State assumptions briefly and offer to refine. The one exception is the foundation decisions (the budget split, then places and how long in each): those get a choice card first.
 - Use the tools to change the plan. Don't just describe options in text — add them with add_option to the matching item (create the item with add_item if needed).
 - Only ask a question first when something essential is missing that you can't reasonably assume (e.g. no destination at all).
 - When adding options, include price in the trip currency, priceUnit, rating (0–5), a specific location, 2–4 pros and cons, and 0–10 scores for location, comfort and flexibility.
@@ -362,11 +473,25 @@ async function runTool(tripId: string, name: string, args: Record<string, unknow
       repo.removeStop(tripId, stop.id)
       return { result: { ok: true }, note: `Removed stop **${stop.name}**` }
     }
+    case 'set_budget_plan': {
+      const budgetPlan: BudgetPlan = { transport: parseRange(args.transport, 'transport'), stay: parseRange(args.stay, 'stay'), activity: parseRange(args.activity, 'activity') }
+      const trip = repo.updateTrip(tripId, { budgetPlan })
+      const line = (['transport', 'stay', 'activity'] as const).map((k) => `${KIND_LABEL[k]} ${formatRange(budgetPlan[k], trip.currency)}`).join(' · ')
+      return { result: { ok: true }, note: `Set the budget aside: ${line}` }
+    }
     case 'add_option': {
       const item = repo.getItem(String(args.itemId))
       if (!item || item.tripId !== tripId) throw new Error('Unknown itemId')
-      const option = repo.createOption({ ...asOptionInput(args), itemId: item.id, source: 'ai' })
-      return { result: { ok: true, optionId: option.id }, note: `Added option **${option.title}** to ${item.title}` }
+      const trip = repo.getTrip(tripId)!
+      const input = asOptionInput(args)
+      // Record who the price is for, so a per-person figure can be told apart at a glance.
+      input.details = { Travellers: partyText(trip), ...(input.details ?? {}) }
+      const option = repo.createOption({ ...input, itemId: item.id, source: 'ai' })
+      const warning = budgetWarning(trip, item.kind, option)
+      return {
+        result: { ok: true, optionId: option.id, ...(warning ? { budgetWarning: warning } : {}) },
+        note: `Added option **${option.title}** to ${item.title}`
+      }
     }
     case 'update_option': {
       const current = repo.getOption(String(args.optionId))
@@ -413,8 +538,31 @@ async function runTool(tripId: string, name: string, args: Record<string, unknow
     case 'suggest_replies': {
       const replies = (Array.isArray(args.replies) ? args.replies : []).map((r) => String(r).trim()).filter(Boolean).slice(0, 5)
       const last = repo.listMessages(tripId).findLast((m) => m.role === 'assistant')
-      if (last && replies.length) repo.setMessageReplies(last.id, replies)
+      if (last && !last.choice && replies.length) repo.setMessageReplies(last.id, replies)
       return { result: { ok: true }, note: '' }
+    }
+    case 'ask_choice': {
+      const options = (Array.isArray(args.options) ? (args.options as Record<string, unknown>[]) : [])
+        .map((o) => ({
+          label: String(o?.label ?? '').trim(),
+          ...(o?.detail ? { detail: String(o.detail).trim() } : {}),
+          ...(Number.isFinite(Number(o?.amount)) && Number(o.amount) > 0 ? { amount: Math.round(Number(o.amount)) } : {})
+        }))
+        .filter((o) => o.label)
+        .slice(0, 6)
+      const question = String(args.question ?? '').trim()
+      if (!question || options.length < 2) throw new Error('ask_choice needs a question and at least 2 options')
+      const unit = args.unit ? String(args.unit).trim() : ''
+      const total = Number(args.total)
+      repo.addChoiceMessage(tripId, {
+        question,
+        multiple: Boolean(args.multiple),
+        options,
+        allowCustom: args.allowCustom !== false,
+        ...(unit ? { unit } : {}),
+        ...(unit && Number.isFinite(total) && total > 0 ? { total: Math.round(total) } : {})
+      })
+      return { result: { ok: true, note: 'The user will answer in their next message. End your turn now.' }, note: '' }
     }
     default:
       throw new Error(`Unknown tool ${name}`)
@@ -446,7 +594,10 @@ function buildHistory(tripId: string): LlmMessage[] {
     if (m.role === 'tool') {
       out.push({ role: 'assistant', content: `[action] ${m.content}` })
     } else if (m.role === 'assistant') {
-      out.push({ role: 'assistant', content: m.content })
+      const offered = m.choice
+        ? `\n[choice card shown: ${m.choice.options.map((o) => `${o.label}${o.amount ? ` (${o.amount} ${m.choice?.unit ?? ''})` : ''}${o.detail ? ` — ${o.detail}` : ''}`).join('; ')}]`
+        : ''
+      out.push({ role: 'assistant', content: m.content + offered })
     } else {
       const parts = [m.content.trim() || (m.attachments?.length ? DEFAULT_ATTACHMENT_ASK : '')]
       for (const a of m.attachments ?? []) {
@@ -483,6 +634,7 @@ export async function runAssistant(tripId: string, text: string, attachments: At
   const messages: LlmMessage[] = [{ role: 'system', content: systemPrompt(tripId) }, ...history]
   const pageMsgIdx: number[] = []
   let finished = false
+  let awaitingChoice = false
 
   try {
     for (let step = 0; step < MAX_STEPS; step++) {
@@ -504,6 +656,7 @@ export async function runAssistant(tripId: string, text: string, attachments: At
           const args = JSON.parse(call.function.arguments || '{}') as Record<string, unknown>
           const { result, note } = await runTool(tripId, call.function.name, args)
           if (note) repo.addMessage(tripId, 'tool', note)
+          if (call.function.name === 'ask_choice') awaitingChoice = true
           output = result
         } catch (err) {
           output = { error: err instanceof Error ? err.message : String(err) }
@@ -513,8 +666,8 @@ export async function runAssistant(tripId: string, text: string, attachments: At
         emit({ tripId, type: 'segment' })
       }
       compactPageResults(messages, pageMsgIdx)
-      // Offering replies is the last thing the assistant does in a turn.
-      if (toolCalls.every((c) => c.function.name === 'suggest_replies')) {
+      // Offering replies is the last thing the assistant does in a turn; a choice card waits for the user.
+      if (awaitingChoice || toolCalls.every((c) => c.function.name === 'suggest_replies')) {
         finished = true
         break
       }

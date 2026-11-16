@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, ExternalLink, Globe, Plus, Sparkles, Trash2, X } from 'lucide-react'
+import { ChevronDown, ExternalLink, Globe, MapPin, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import { CURRENCIES, formatMoney, KINDS, optionTotal, PRICE_UNITS, STATUSES } from '@shared/domain'
-import type { OptionInput, OptionStatus, PriceUnit, TripOption } from '@shared/types'
+import type { Item, OptionInput, OptionStatus, PriceUnit, Trip, TripOption } from '@shared/types'
 import { useTrip, useUi } from '@/lib/store'
 import { useMode } from '@/lib/settings'
-import { Button, Dialog, Field, Input, Segmented, Select, Slider, Textarea } from './ui'
+import { Badge, Button, Dialog, Field, Input, MarkPill, Segmented, Select, Slider, Textarea } from './ui'
+import { Rating, SourceBadge } from './kind'
 
 type Form = Omit<OptionInput, 'pros' | 'cons' | 'details'> & {
   pros: string
@@ -48,18 +49,228 @@ function toForm(o: Partial<TripOption>): Form {
   }
 }
 
+const FIELD_LABELS: Record<string, string> = {
+  title: 'name',
+  provider: 'provider',
+  url: 'link',
+  price: 'price',
+  currency: 'currency',
+  priceUnit: 'price unit',
+  rating: 'rating',
+  reviewCount: 'reviews',
+  location: 'location',
+  mode: 'mode',
+  imageUrl: 'photo',
+  startAt: 'start',
+  endAt: 'end',
+  pros: 'pros',
+  cons: 'cons',
+  notes: 'notes',
+  details: 'details',
+  scores: 'scores'
+}
+
+function when(v?: string | null): string {
+  if (!v) return ''
+  const d = new Date(v.length <= 10 ? `${v}T00:00:00` : v)
+  if (Number.isNaN(d.getTime())) return v
+  const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  return v.length > 10 ? `${day}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : day
+}
+
+function Row({ label, mark, className, children }: { label: string; mark?: 'edited'; className?: string; children: React.ReactNode }) {
+  return (
+    <div className={className}>
+      <dt className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-ink-400 uppercase">
+        {label}
+        {mark && <MarkPill mark={mark} />}
+      </dt>
+      <dd className="mt-0.5 text-sm text-ink-900">{children}</dd>
+    </div>
+  )
+}
+
+/** Read-only view: the few facts that matter, with the rest behind "more". */
+function DetailView({ option: o, item, trip, more, onToggleMore }: { option: TripOption; item?: Item; trip: Trip; more: boolean; onToggleMore: () => void }) {
+  const total = optionTotal(o, trip)
+  const edited = (...keys: string[]): 'edited' | undefined => (keys.some((k) => o.edited.includes(k)) ? 'edited' : undefined)
+  const unit = PRICE_UNITS.find((u) => u.key === o.priceUnit)?.label.toLowerCase()
+  const stay = item?.kind === 'stay'
+  const status = STATUSES.find((s) => s.key === o.status)
+  const scores = (['location', 'comfort', 'flexibility'] as const).filter((k) => o.scores[k] != null)
+  const details = Object.entries(o.details)
+  const changed = o.edited.map((k) => FIELD_LABELS[k] ?? k)
+  const hasMore = !!(o.url || o.pros.length || o.cons.length || scores.length || details.length || o.notes || o.imageUrl)
+
+  return (
+    <div className="space-y-5">
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <SourceBadge option={o} />
+          {o.source === 'ai' && o.edited.length > 0 && (
+            <Badge tone="sun">
+              <Pencil /> Edited by you
+            </Badge>
+          )}
+          {status && <Badge tone={o.status === 'booked' ? 'ocean' : 'neutral'}>{status.label}</Badge>}
+          {o.selected && <Badge tone="ink">In package</Badge>}
+        </div>
+        {o.source === 'ai' && (
+          <p className="text-xs text-ink-500">{changed.length ? `You changed: ${changed.join(', ')}.` : 'Exactly as the assistant suggested it.'}</p>
+        )}
+      </div>
+
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+        <Row label="Total" mark={edited('price', 'priceUnit', 'currency')}>
+          <span className="font-display text-xl font-bold tabular-nums">{formatMoney(total, o.currency)}</span>
+          {o.price != null && o.priceUnit !== 'total' && (
+            <span className="block text-xs text-ink-500">
+              {formatMoney(o.price, o.currency)} {unit}
+            </span>
+          )}
+        </Row>
+        <Row label="Rating" mark={edited('rating', 'reviewCount')}>
+          <Rating value={o.rating} count={o.reviewCount} className="text-sm" />
+        </Row>
+        <Row label="Provider" mark={edited('provider', 'mode')}>
+          {o.provider || <span className="text-ink-400">—</span>}
+          {o.mode && <span className="ml-1.5 text-xs text-ink-500 capitalize">{o.mode}</span>}
+        </Row>
+        <Row label="Location" mark={edited('location')} className="sm:col-span-1">
+          {o.location ? (
+            <span className="flex items-start gap-1">
+              <MapPin className="mt-0.5 size-3.5 shrink-0 text-ink-400" />
+              {o.location}
+            </span>
+          ) : (
+            <span className="text-ink-400">—</span>
+          )}
+        </Row>
+        <Row label={stay ? 'Check-in' : 'Starts'} mark={edited('startAt')}>
+          {when(o.startAt) || <span className="text-ink-400">—</span>}
+        </Row>
+        <Row label={stay ? 'Check-out' : 'Ends'} mark={edited('endAt')}>
+          {when(o.endAt) || <span className="text-ink-400">—</span>}
+        </Row>
+      </dl>
+
+      {o.recommendReason && (
+        <div className="rounded-xl bg-sun-50 px-3.5 py-2.5 text-sm text-ink-800 ring-1 ring-sun-100">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-sun-600 uppercase">
+            <Sparkles className="size-3" /> Why the assistant recommends it
+          </p>
+          <p className="mt-1">{o.recommendReason}</p>
+        </div>
+      )}
+
+      <button type="button" onClick={onToggleMore} aria-expanded={more} className="flex items-center gap-1.5 text-sm font-medium text-ink-500 transition hover:text-ink-900">
+        <ChevronDown className={`size-4 transition ${more ? 'rotate-180' : ''}`} />
+        {more ? 'Fewer details' : hasMore ? 'More details: pros & cons, scores, notes, link' : 'More details'}
+      </button>
+
+      {more && (
+        <div className="space-y-5 border-t border-sand-200 pt-5">
+          {(o.pros.length > 0 || o.cons.length > 0) && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {o.pros.length > 0 && (
+                <div>
+                  <p className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-ink-400 uppercase">Pros {edited('pros') && <MarkPill mark="edited" />}</p>
+                  <ul className="mt-1 space-y-1 text-sm text-ink-800">
+                    {o.pros.map((p, i) => (
+                      <li key={i} className="flex gap-1.5">
+                        <span className="text-ocean-600">+</span>
+                        {p}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {o.cons.length > 0 && (
+                <div>
+                  <p className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-ink-400 uppercase">Cons {edited('cons') && <MarkPill mark="edited" />}</p>
+                  <ul className="mt-1 space-y-1 text-sm text-ink-800">
+                    {o.cons.map((c, i) => (
+                      <li key={i} className="flex gap-1.5">
+                        <span className="text-coral-600">−</span>
+                        {c}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+
+          {scores.length > 0 && (
+            <div>
+              <p className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-ink-400 uppercase">Scores {edited('scores') && <MarkPill mark="edited" />}</p>
+              <div className="mt-1.5 grid grid-cols-3 gap-4">
+                {scores.map((k) => (
+                  <div key={k}>
+                    <div className="flex justify-between text-xs text-ink-600 capitalize">
+                      {k}
+                      <span className="font-semibold text-ink-900 tabular-nums">{o.scores[k]}/10</span>
+                    </div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-sand-200">
+                      <div className="h-full rounded-full bg-ocean-500/70" style={{ width: `${(o.scores[k] ?? 0) * 10}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {details.length > 0 && (
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+              {details.map(([k, v]) => (
+                <Row key={k} label={k}>
+                  {v}
+                </Row>
+              ))}
+            </dl>
+          )}
+
+          {o.notes && (
+            <Row label="Notes" mark={edited('notes')}>
+              <span className="whitespace-pre-wrap">{o.notes}</span>
+            </Row>
+          )}
+
+          {o.url && (
+            <Row label="Link" mark={edited('url')}>
+              <a href={o.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 break-all text-ocean-700 hover:underline">
+                {o.url} <ExternalLink className="size-3 shrink-0" />
+              </a>
+            </Row>
+          )}
+
+          {o.imageUrl && <img src={o.imageUrl} alt="" referrerPolicy="no-referrer" className="h-40 w-full rounded-xl object-cover" onError={(e) => (e.currentTarget.style.display = 'none')} />}
+
+          <p className="text-xs text-ink-400">
+            {o.source === 'ai' ? 'Suggested by AI' : 'Added by you'} on {new Date(o.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+            {o.updatedAt !== o.createdAt && ` · last changed ${new Date(o.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`}
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function OptionDialog() {
   const { trip, items, options } = useTrip()
   const { editingOptionId, draft, editOption, newOption, askAssistant } = useUi()
   const navigate = useNavigate()
   const { ai } = useMode()
   const [more, setMore] = useState(false)
+  const [editing, setEditing] = useState(true)
   const existing = useMemo(() => options.find((o) => o.id === editingOptionId) ?? null, [options, editingOptionId])
   const open = !!existing || !!draft
   const [form, setForm] = useState<Form>(toForm({}))
+  const base = useMemo(() => (existing ? toForm(existing) : null), [existing])
 
   useEffect(() => {
-    setMore(!!existing)
+    setMore(false)
+    setEditing(!existing)
     if (existing) setForm(toForm(existing))
     else if (draft)
       setForm(
@@ -86,6 +297,23 @@ export function OptionDialog() {
   })
 
   const preview = optionTotal({ ...(existing ?? ({} as TripOption)), ...payload() } as TripOption, trip)
+  const showMore = more || (editing && !!existing)
+  const differs = (k: keyof Form): boolean => !!base && JSON.stringify(form[k]) !== JSON.stringify(base[k])
+  const unsaved = base ? (Object.keys(form) as (keyof Form)[]).filter(differs).length : 0
+  const mark = (...keys: (keyof Form)[]): 'changed' | 'edited' | undefined =>
+    keys.some(differs) ? 'changed' : keys.some((k) => existing?.edited.includes(k)) ? 'edited' : undefined
+
+  function startEdit(): void {
+    if (!existing) return
+    setForm(toForm(existing))
+    setEditing(true)
+  }
+
+  function cancelEdit(): void {
+    if (!existing) return close()
+    setForm(toForm(existing))
+    setEditing(false)
+  }
 
   async function save(): Promise<void> {
     if (!form.itemId) return
@@ -93,9 +321,10 @@ export function OptionDialog() {
       const next = payload()
       for (const key of Object.keys(existing.details)) if (!(key in next.details!)) next.details![key] = ''
       await window.api.options.update(existing.id, next)
-    } else {
-      await window.api.options.create({ ...payload(), source: 'manual' })
+      setEditing(false)
+      return
     }
+    await window.api.options.create({ ...payload(), source: 'manual' })
     close()
   }
 
@@ -116,33 +345,45 @@ export function OptionDialog() {
     <Dialog
       open={open}
       onOpenChange={(o) => !o && close()}
-      title={existing ? 'Edit option' : 'Add an option'}
+      title={existing ? (editing ? `Edit · ${existing.title}` : existing.title) : 'Add an option'}
       description={item ? `For ${item.title}` : undefined}
       className="w-[min(780px,94vw)]"
       footer={
-        <>
-          {existing && (
-            <>
-              <Button variant="danger" onClick={remove}>
-                <Trash2 /> Delete
+        editing ? (
+          <>
+            {existing && unsaved > 0 && <span className="text-xs text-sun-600">{unsaved} unsaved change{unsaved === 1 ? '' : 's'}</span>}
+            <div className="flex-1" />
+            <Button variant="ghost" onClick={cancelEdit}>
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={save} disabled={!form.itemId || (!!existing && unsaved === 0)}>
+              {existing ? 'Save changes' : 'Add option'}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="danger" onClick={remove}>
+              <Trash2 /> Delete
+            </Button>
+            {ai && (
+              <Button variant="outline" onClick={askAi}>
+                <Sparkles /> Ask AI to fill details
               </Button>
-              {ai && (
-                <Button variant="outline" onClick={askAi}>
-                  <Sparkles /> Ask AI to fill details
-                </Button>
-              )}
-            </>
-          )}
-          <div className="flex-1" />
-          <Button variant="ghost" onClick={close}>
-            Cancel
-          </Button>
-          <Button variant="primary" onClick={save} disabled={!form.itemId}>
-            {existing ? 'Save' : 'Add option'}
-          </Button>
-        </>
+            )}
+            <div className="flex-1" />
+            <Button variant="ghost" onClick={close}>
+              Close
+            </Button>
+            <Button variant="primary" onClick={startEdit}>
+              <Pencil /> Edit
+            </Button>
+          </>
+        )
       }
     >
+      {existing && !editing ? (
+        <DetailView option={existing} item={item} trip={trip} more={more} onToggleMore={() => setMore(!more)} />
+      ) : (
       <div className="grid grid-cols-6 gap-x-4 gap-y-4">
         <Field label="For" className="col-span-3">
           <Select value={form.itemId} onChange={(e) => set('itemId', e.target.value)}>
@@ -168,15 +409,15 @@ export function OptionDialog() {
           />
         </div>
 
-        <Field label="Name" className="col-span-4">
+        <Field label="Name" mark={mark('title')} className="col-span-4">
           <Input autoFocus={!existing} value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. IndiGo 6E 512, The Postcard Moira, Grande Island snorkel tour" />
         </Field>
-        <Field label="Provider" className="col-span-2">
+        <Field label="Provider" mark={mark('provider')} className="col-span-2">
           <Input value={form.provider} onChange={(e) => set('provider', e.target.value)} placeholder="Airline, site, operator" />
         </Field>
 
         {item?.kind === 'transport' && (
-          <Field label="Mode" className="col-span-2">
+          <Field label="Mode" mark={mark('mode')} className="col-span-2">
             <Select value={form.mode ?? ''} onChange={(e) => set('mode', (e.target.value || null) as Form['mode'])}>
               <option value="">Not set</option>
               {(['flight', 'train', 'bus', 'car', 'ferry', 'other'] as const).map((m) => (
@@ -187,7 +428,7 @@ export function OptionDialog() {
             </Select>
           </Field>
         )}
-        <Field label="Link" className={item?.kind === 'transport' ? 'col-span-4' : 'col-span-6'}>
+        <Field label="Link" mark={mark('url')} className={item?.kind === 'transport' ? 'col-span-4' : 'col-span-6'}>
           <div className="flex gap-2">
             <Input value={form.url} onChange={(e) => set('url', e.target.value)} placeholder="https://…" />
             {form.url && /^https?:\/\//.test(form.url) && (
@@ -211,10 +452,10 @@ export function OptionDialog() {
           </div>
         </Field>
 
-        <Field label="Price" className="col-span-2">
+        <Field label="Price" mark={mark('price')} className="col-span-2">
           <Input type="number" min={0} value={form.price ?? ''} onChange={(e) => set('price', num(e.target.value))} />
         </Field>
-        <Field label="Unit" className="col-span-2">
+        <Field label="Unit" mark={mark('priceUnit')} className="col-span-2">
           <Select value={form.priceUnit} onChange={(e) => set('priceUnit', e.target.value as PriceUnit)}>
             {PRICE_UNITS.map((u) => (
               <option key={u.key} value={u.key}>
@@ -223,7 +464,7 @@ export function OptionDialog() {
             ))}
           </Select>
         </Field>
-        <Field label="Currency" className="col-span-2" hint={preview != null ? `Trip total ≈ ${formatMoney(preview, form.currency ?? trip.currency)}` : undefined}>
+        <Field label="Currency" mark={mark('currency')} className="col-span-2" hint={preview != null ? `Trip total ≈ ${formatMoney(preview, form.currency ?? trip.currency)}` : undefined}>
           <Select value={form.currency ?? trip.currency} onChange={(e) => set('currency', e.target.value)}>
             {CURRENCIES.map((c) => (
               <option key={c}>{c}</option>
@@ -231,6 +472,7 @@ export function OptionDialog() {
           </Select>
         </Field>
 
+        {!existing && (
         <button
           type="button"
           onClick={() => setMore(!more)}
@@ -239,27 +481,28 @@ export function OptionDialog() {
           <ChevronDown className={`size-4 transition ${more ? 'rotate-180' : ''}`} />
           {more ? 'Fewer details' : 'More details: rating, dates, pros & cons, notes'}
         </button>
+        )}
 
-        {more && (
+        {showMore && (
           <>
-        <Field label="Rating (0–5)" className="col-span-2">
+        <Field label="Rating (0–5)" mark={mark('rating')} className="col-span-2">
           <Input type="number" min={0} max={5} step={0.1} value={form.rating ?? ''} onChange={(e) => set('rating', num(e.target.value))} />
         </Field>
-        <Field label="Reviews" className="col-span-2">
+        <Field label="Reviews" mark={mark('reviewCount')} className="col-span-2">
           <Input type="number" min={0} value={form.reviewCount ?? ''} onChange={(e) => set('reviewCount', num(e.target.value))} />
         </Field>
-        <Field label="Location" className="col-span-2">
+        <Field label="Location" mark={mark('location')} className="col-span-2">
           <Input value={form.location} onChange={(e) => set('location', e.target.value)} placeholder="Area / address" />
         </Field>
 
-        <Field label={item?.kind === 'stay' ? 'Check-in' : 'Starts'} className="col-span-3">
+        <Field label={item?.kind === 'stay' ? 'Check-in' : 'Starts'} mark={mark('startAt')} className="col-span-3">
           <Input
             type={withTime ? 'datetime-local' : 'date'}
             value={dateValue(form.startAt, withTime)}
             onChange={(e) => set('startAt', e.target.value || null)}
           />
         </Field>
-        <Field label={item?.kind === 'stay' ? 'Check-out' : 'Ends'} className="col-span-3">
+        <Field label={item?.kind === 'stay' ? 'Check-out' : 'Ends'} mark={mark('endAt')} className="col-span-3">
           <Input
             type={withTime ? 'datetime-local' : 'date'}
             value={dateValue(form.endAt, withTime)}
@@ -268,6 +511,11 @@ export function OptionDialog() {
         </Field>
 
         <div className="col-span-6 grid grid-cols-3 gap-5 rounded-xl border border-sand-200 bg-white/60 p-4">
+          {mark('scores') && (
+            <div className="col-span-3 -mb-2">
+              <MarkPill mark={mark('scores')!} />
+            </div>
+          )}
           {(['location', 'comfort', 'flexibility'] as const).map((key) => (
             <div key={key} className="flex flex-col gap-2">
               <div className="flex items-center justify-between text-[12px] font-medium tracking-wide text-ink-500 uppercase">
@@ -279,15 +527,17 @@ export function OptionDialog() {
           ))}
         </div>
 
-        <Field label="Pros" hint="One per line" className="col-span-3">
+        <Field label="Pros" hint="One per line" mark={mark('pros')} className="col-span-3">
           <Textarea value={form.pros} onChange={(e) => set('pros', e.target.value)} placeholder="Free breakfast&#10;5 min to beach" />
         </Field>
-        <Field label="Cons" hint="One per line" className="col-span-3">
+        <Field label="Cons" hint="One per line" mark={mark('cons')} className="col-span-3">
           <Textarea value={form.cons} onChange={(e) => set('cons', e.target.value)} placeholder="Non-refundable" />
         </Field>
 
         <div className="col-span-6 flex flex-col gap-1.5">
-          <span className="text-[12px] font-medium tracking-wide text-ink-500 uppercase">Details</span>
+          <span className="flex items-center gap-1.5 text-[12px] font-medium tracking-wide text-ink-500 uppercase">
+            Details {mark('details') && <MarkPill mark={mark('details')!} />}
+          </span>
           <div className="space-y-1.5">
             {form.details.map(([k, v], i) => (
               <div key={i} className="grid grid-cols-[180px_1fr_auto] gap-2">
@@ -304,16 +554,17 @@ export function OptionDialog() {
           </div>
         </div>
 
-        <Field label="Photo URL" className="col-span-6" hint="A picture for the card (https link)">
+        <Field label="Photo URL" mark={mark('imageUrl')} className="col-span-6" hint="A picture for the card (https link)">
           <Input value={form.imageUrl ?? ''} onChange={(e) => set('imageUrl', e.target.value)} placeholder="https://…" />
         </Field>
 
-        <Field label="Notes" className="col-span-6">
+        <Field label="Notes" mark={mark('notes')} className="col-span-6">
           <Textarea value={form.notes} onChange={(e) => set('notes', e.target.value)} />
         </Field>
           </>
         )}
       </div>
+      )}
     </Dialog>
   )
 }

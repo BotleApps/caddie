@@ -4,6 +4,7 @@ import { formatMoney, nightsBetween, optionTotal, PRICE_UNITS } from '@shared/do
 import type { Item, Trip, TripOption } from '@shared/types'
 import { cn } from '@/lib/utils'
 import { RecommendedBadge, useRecommendation } from './Recommended'
+import { SourceBadge } from './kind'
 
 const MODE_ICON: Record<string, LucideIcon> = { flight: Plane, train: TrainFront, bus: Bus, car: Car, ferry: Ship }
 
@@ -55,6 +56,15 @@ function Hero({ option, kind, className, children }: { option: TripOption; kind:
 }
 
 function StatusBadge({ option }: { option: TripOption }) {
+  return (
+    <span className="flex items-center gap-1">
+      <StatusPill option={option} />
+      <SourceBadge option={option} compact />
+    </span>
+  )
+}
+
+function StatusPill({ option }: { option: TripOption }) {
   if (option.status === 'booked')
     return (
       <span className="flex items-center gap-1 rounded-full bg-ocean-500 px-2.5 py-1 text-[11px] font-semibold text-white shadow-card">

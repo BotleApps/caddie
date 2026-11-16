@@ -103,11 +103,11 @@ erDiagram
   TRIP ||--o{ MESSAGE : "conversation"
 ```
 
-- **Trip**: basics (dates, travellers, destinations, budget, preferences), scoring `weights` per criterion, day notes and the embedded `stops` array.
+- **Trip**: basics (dates, travellers, destinations, budget, preferences), a `budgetPlan` (soft min-max ranges for travel, stays and activities; food and shopping are deliberately outside it), scoring `weights` per criterion, day notes and the embedded `stops` array.
 - **Stop**: a base where travellers stay, stored inside the trip record.
 - **Item (need)**: a slot in the package. `kind` is `transport`, `stay` or `activity`. Has a title, requirements, optional `stopId`, dates, and `from`/`to` for transport legs.
 - **Option**: a candidate for a need. Price with unit (`total`, `per_person`, `per_night`, `per_person_per_night`), currency, rating (0–5), reviews, location, coordinates, `startAt`/`endAt`, pros, cons, notes, `scores` (location, comfort, flexibility, 0–10), `status` (including `rejected`), `selected` (the package choice), `recommendRank` and `recommendReason`.
-- **Message**: a chat entry with role (`user`, `assistant`, `tool`), content, attachments and the `replies` offered after an assistant turn.
+- **Message**: a chat entry with role (`user`, `assistant`, `tool`), content, attachments, the `replies` offered after an assistant turn and, when the assistant is waiting on a decision, a `choice` (`ChoiceRequest`).
 
 ### 4.2 Storage schema
 
@@ -158,7 +158,7 @@ The renderer calls `window.api.<group>.<method>`. The preload forwards each call
 | `trips:list`, `trips:get`, `trips:create`, `trips:update`, `trips:remove` | `db.ts` | Trip CRUD |
 | `items:list`, `items:create`, `items:update`, `items:remove` | `db.ts` | Need CRUD |
 | `stops:create`, `stops:update`, `stops:remove` | `db.ts` | Stop CRUD |
-| `options:list`, `options:create`, `options:update`, `options:choose`, `options:remove` | `db.ts` | Option CRUD and package choice |
+| `options:list`, `options:create`, `options:update`, `options:choose`, `options:remove` | `db.ts` | Option CRUD and package choice. `options:update` records the content fields a user changes on an AI-suggested option in `edited`; assistant updates do not |
 | `chat:list`, `chat:clear` | `db.ts` | Conversation history |
 | `chat:send` | `runAssistant` | Starts an assistant turn for a trip |
 | `chat:stop` | `stopAssistant` | Aborts the running turn |
@@ -213,6 +213,8 @@ Key behaviours:
 - **Context budget.** History keeps the last 40 stored messages. Attached document text is shared within `DOC_TEXT_BUDGET` (40,000 characters). At most `MAX_IMAGES` (8) images are sent, and only with the current turn. `compactPageResults` keeps only the most recent `KEEP_PAGE_RESULTS` (4) page reads in full.
 - **Tool results** are JSON. Errors are returned as `{ "error": "..." }` so the model can recover.
 - **Replies.** `suggest_replies` stores short reply options on the latest assistant message. The renderer shows them as tappable chips.
+- **Choices.** `ask_choice` stores a `ChoiceRequest` (question, options, optional per-option amount such as nights) as an assistant message and ends the turn. The renderer shows it as `ChoiceCard` until the user answers; the answer is sent as a normal user message ("My choice: …"). The system prompt reserves it for foundation decisions (the budget split, which places, how long in each) and keeps hotel, flight and activity picks autonomous.
+- **Budget split.** Before any option is searched the assistant proposes three split variations through `ask_choice` and saves the pick with `set_budget_plan`. In the UI, `askAssistant` intercepts the "Find ..." button prompts (`isFindPrompt`) while the trip has no split and opens `BudgetPlanDialog` first; the user can skip it or let the assistant propose. `add_option` returns a `budgetWarning` when an option is far above its range (stays are judged per night), so the model can swap it. `BudgetSplit` on the trip page shows each range against what is already chosen.
 
 ### 6.2 System prompt
 
@@ -230,9 +232,10 @@ The tool definitions are declared in `assistant.ts` (`PLAN_TOOLS`, `BROWSER_TOOL
 
 | Group | Tools | Effect |
 | --- | --- | --- |
-| Plan | `update_trip`, `remove_item`, `remove_stop`, `choose_option`, and the add and update tools for needs, stops and options | Write to the database through `db.ts` |
+| Plan | `update_trip`, `set_budget_plan`, `remove_item`, `remove_stop`, `choose_option`, and the add and update tools for needs, stops and options | Write to the database through `db.ts` |
 | Research | `web_search`, `browser_open`, `browser_click`, `browser_scroll`, and the page-reading and form tools | Drive the research browser |
 | Chat | `suggest_replies` | Attach reply chips to the last assistant message |
+| Chat | `ask_choice` | Show a choice card and end the turn until the user answers |
 
 Write tools can add a short action note to the conversation. Data writes trigger `data:changed`, so the UI refreshes.
 
@@ -244,7 +247,8 @@ Write tools can add a short action note to the conversation. Data writes trigger
 
 ## 8. Research browser (`src/main/browser.ts`)
 
-- A single `WebContentsView` hosts the research page. The renderer sets its position and size through `browser:setBounds`.
+- A single `WebContentsView` hosts the research page. The renderer sets its position and size through `browser:setBounds`. While the assistant is working and no Browse tab is on screen, the view stays visible but parked off-screen, because a hidden view stops painting and stalls the agent.
+- While the assistant works, the AI layout marks the canvas (tabs, controls and page content) `inert` and shows a Stop pill. When the run ends it navigates back to the route the request came from.
 - It uses the persistent partition `persist:research`, so logins survive restarts, and it is sandboxed (`sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`).
 - Agent tools:
   - `web_search` runs a DuckDuckGo HTML search.
@@ -256,7 +260,7 @@ Write tools can add a short action note to the conversation. Data writes trigger
 
 ## 9. Geocoding and export
 
-- **Geocoding** (`geo.ts`): Nominatim search with `Accept-Language: en` and an identifying User-Agent. Requests are spaced at least 1.1 seconds apart. Results are cached in `geocache`. `locateOptions` geocodes the options of a need.
+- **Geocoding** (`geo.ts`): Nominatim search with `Accept-Language: en` and an identifying User-Agent. Requests are spaced at least 1.1 seconds apart. Results are cached in `geocache`. `locateOptions` geocodes the options of a need. `watchOptionLocations` listens for data changes and geocodes new or relocated options in the background, preferring the need's stop as the place hint, so the Map tab fills in as the assistant works; changing an option's location clears its old coordinates.
 - **PDF export** (`pdf.ts`): builds an HTML itinerary and prints it to PDF through a hidden Electron window with JavaScript disabled.
 
 ## 10. Renderer

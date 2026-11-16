@@ -13,14 +13,15 @@ type Scope = 'package' | 'shortlist' | 'all'
 
 const PIN_COLOR: Record<ItemKind, string> = { transport: '#3b7cc4', stay: '#1f8a85', activity: '#e0704f' }
 
-function pin(kind: ItemKind, chosen: boolean, active: boolean): L.DivIcon {
+function pin(kind: ItemKind, chosen: boolean, active: boolean, shortlisted: boolean): L.DivIcon {
   const size = chosen ? 30 : 22
   const ring = active ? '0 0 0 4px rgba(21,34,45,.25),' : ''
+  const opacity = chosen ? 1 : shortlisted ? 0.95 : 0.55
   return L.divIcon({
     className: '',
     iconSize: [size, size],
     iconAnchor: [size / 2, size],
-    html: `<div style="width:${size}px;height:${size}px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${PIN_COLOR[kind]};border:2px solid #fff;box-shadow:${ring}0 3px 8px rgba(0,0,0,.3);${chosen ? '' : 'opacity:.85'}"></div>`
+    html: `<div style="width:${size}px;height:${size}px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${PIN_COLOR[kind]};border:2px solid #fff;box-shadow:${ring}0 3px 8px rgba(0,0,0,.3);opacity:${opacity}"></div>`
   })
 }
 
@@ -30,7 +31,7 @@ const inScope = (o: TripOption, scope: Scope): boolean =>
 export default function MapPage() {
   const { trip, items, options } = useTrip()
   const { editOption } = useUi()
-  const [scope, setScope] = useState<Scope>('shortlist')
+  const [scope, setScope] = useState<Scope>('all')
   const [activeId, setActiveId] = useState<string | null>(null)
   const [locating, setLocating] = useState(false)
   const mapEl = useRef<HTMLDivElement>(null)
@@ -76,7 +77,7 @@ export default function MapPage() {
     void window.api.geo.locateOptions(todo).finally(() => setLocating(false))
   }, [missing])
 
-  const placedKey = placed.map((o) => `${o.id}:${o.lat},${o.lng}:${o.selected}`).join('|')
+  const placedKey = placed.map((o) => `${o.id}:${o.lat},${o.lng}:${o.selected}:${o.status}`).join('|')
   useEffect(() => {
     const m = map.current
     const group = layer.current
@@ -87,7 +88,7 @@ export default function MapPage() {
       const item = items.find((i) => i.id === o.itemId)
       if (!item) continue
       const chosen = o.selected || o.status === 'booked'
-      const marker = L.marker([o.lat!, o.lng!], { icon: pin(item.kind, chosen, o.id === activeId), title: o.title, zIndexOffset: chosen ? 500 : 0 })
+      const marker = L.marker([o.lat!, o.lng!], { icon: pin(item.kind, chosen, o.id === activeId, o.status === 'shortlist'), title: o.title, zIndexOffset: chosen ? 500 : 0 })
       marker.on('click', () => setActiveId(o.id))
       marker.bindTooltip(o.title, { direction: 'top', offset: [0, -24] })
       marker.addTo(group)
@@ -119,9 +120,9 @@ export default function MapPage() {
             value={scope}
             onChange={setScope}
             options={[
-              { value: 'package', label: 'Package' },
+              { value: 'all', label: 'All' },
               { value: 'shortlist', label: 'Shortlist' },
-              { value: 'all', label: 'All' }
+              { value: 'package', label: 'Package' }
             ]}
           />
           <p className="flex items-center gap-1.5 text-xs text-ink-400">

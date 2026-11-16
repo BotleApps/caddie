@@ -136,7 +136,7 @@ export default function BrowsePage() {
       {state?.agentActive && (
         <div className="flex shrink-0 items-center gap-2 bg-ocean-600 px-4 py-1.5 text-xs font-medium text-white">
           <Bot className="size-3.5" />
-          The assistant is browsing — watch along. You can take over any time (e.g. to log in).
+          The assistant is browsing. Watch along and avoid clicking in the page; it will ask you if it needs you to log in.
           <span className="ml-auto flex gap-1">
             {[0, 1, 2].map((i) => (
               <span key={i} className="size-1.5 animate-pulse rounded-full bg-white/80" style={{ animationDelay: `${i * 150}ms` }} />
