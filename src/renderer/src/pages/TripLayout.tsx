@@ -119,20 +119,23 @@ export default function TripLayout() {
 }
 
 type PanelView = 'split' | 'chat' | 'canvas'
+type ChatSide = 'left' | 'right'
+type Layout = { chatWidth: number; view: PanelView; side: ChatSide }
 const LAYOUT_KEY = 'wayfinder.layout'
 const DEFAULT_CHAT_WIDTH = 440
 const MIN_CHAT = 320
 const MIN_CANVAS = 480
 
-function loadLayout(): { chatWidth: number; view: PanelView } {
+function loadLayout(): Layout {
   try {
-    const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? '{}') as { chatWidth?: number; view?: PanelView }
+    const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? '{}') as { chatWidth?: number; view?: PanelView; side?: ChatSide }
     return {
       chatWidth: Math.min(900, Math.max(MIN_CHAT, saved.chatWidth ?? DEFAULT_CHAT_WIDTH)),
-      view: saved.view === 'chat' || saved.view === 'canvas' ? saved.view : 'split'
+      view: saved.view === 'chat' || saved.view === 'canvas' ? saved.view : 'split',
+      side: saved.side === 'right' ? 'right' : 'left'
     }
   } catch {
-    return { chatWidth: DEFAULT_CHAT_WIDTH, view: 'split' }
+    return { chatWidth: DEFAULT_CHAT_WIDTH, view: 'split', side: 'left' }
   }
 }
 
@@ -159,7 +162,8 @@ function AiLayout({ trip }: { trip: Trip }) {
   const [layout, setLayout] = useState(loadLayout)
   const [resizing, setResizing] = useState(false)
   const rowRef = useRef<HTMLDivElement>(null)
-  const { chatWidth, view } = layout
+  const { chatWidth, view, side } = layout
+  const [sliding, setSliding] = useState(false)
   const busy = useUi((s) => s.assistantBusy)
   const pathRef = useRef(pathname)
   pathRef.current = pathname
@@ -192,17 +196,30 @@ function AiLayout({ trip }: { trip: Trip }) {
   useEffect(() => localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout)), [layout])
   const setView = (v: PanelView): void => setLayout((l) => ({ ...l, view: v }))
   const setWidth = (w: number): void => setLayout((l) => ({ ...l, chatWidth: w }))
+  // Moves the chat between the left and right edges; the chat slides in from the side it lands on.
+  function switchSide(): void {
+    setLayout((l) => ({ ...l, side: l.side === 'left' ? 'right' : 'left' }))
+    setSliding(true)
+  }
+  useEffect(() => {
+    if (!sliding) return
+    const t = window.setTimeout(() => setSliding(false), 340)
+    return () => window.clearTimeout(t)
+  }, [sliding])
 
   function startResize(e: ReactPointerEvent): void {
     e.preventDefault()
     const row = rowRef.current
     if (!row) return
-    const left = row.getBoundingClientRect().left
-    const max = row.getBoundingClientRect().width - MIN_CANVAS
+    const box = row.getBoundingClientRect()
+    const max = box.width - MIN_CANVAS
     const { modalOpened, modalClosed } = useUi.getState()
     setResizing(true)
     modalOpened() // the native research view would swallow the drag, so hide it meanwhile
-    const move = (ev: PointerEvent): void => setWidth(Math.round(Math.min(Math.max(ev.clientX - left, MIN_CHAT), Math.max(MIN_CHAT, max))))
+    const move = (ev: PointerEvent): void => {
+      const span = side === 'left' ? ev.clientX - box.left : box.right - ev.clientX
+      setWidth(Math.round(Math.min(Math.max(span, MIN_CHAT), Math.max(MIN_CHAT, max))))
+    }
     const up = (): void => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
@@ -281,9 +298,9 @@ function AiLayout({ trip }: { trip: Trip }) {
         <ChevronRight className="size-4 shrink-0 text-ink-300" />
         <span className="min-w-0 truncate font-medium text-ink-800">{trip.name === 'New trip' ? 'New trip' : trip.name}</span>
       </TopBar>
-      <div ref={rowRef} className="flex min-h-0 flex-1 pr-3 pb-3 pl-1">
+      <div ref={rowRef} className={cn('flex min-h-0 flex-1 pb-3', side === 'left' ? 'pr-3 pl-1' : 'flex-row-reverse pr-1 pl-3')}>
         {view === 'canvas' && (
-          <div className={cn(rail, 'mr-3')}>
+          <div className={cn(rail, side === 'left' ? 'mr-3' : 'ml-3')}>
             <Tip content="Open the assistant">
               <button aria-label="Open assistant" onClick={() => setView('split')} className="ai-orb relative flex size-8 items-center justify-center rounded-full">
                 <span className="absolute inset-[3px] rounded-full bg-white" />
@@ -295,10 +312,17 @@ function AiLayout({ trip }: { trip: Trip }) {
 
         {/* The chat stays mounted in every view so drafts, attachments and scroll position survive. */}
         <div
-          className={cn('min-w-0', view === 'chat' ? 'flex-1' : 'shrink-0', view === 'canvas' && 'hidden')}
+          className={cn('min-w-0', view === 'chat' ? 'flex-1' : 'shrink-0', view === 'canvas' && 'hidden', sliding && (side === 'left' ? 'animate-slide-in-left' : 'animate-slide-in-right'))}
           style={view === 'split' ? { width: shownChat } : undefined}
         >
-          <ChatPanel trip={trip} variant="main" maximized={view === 'chat'} onToggleMax={() => setView(view === 'chat' ? 'split' : 'chat')} />
+          <ChatPanel
+            trip={trip}
+            variant="main"
+            maximized={view === 'chat'}
+            onToggleMax={() => setView(view === 'chat' ? 'split' : 'chat')}
+            onSwitchSide={switchSide}
+            switchTip={side === 'left' ? 'Move the assistant to the right' : 'Move the assistant to the left'}
+          />
         </div>
 
         {view === 'split' && (
@@ -310,8 +334,8 @@ function AiLayout({ trip }: { trip: Trip }) {
             onPointerDown={startResize}
             onDoubleClick={() => setWidth(DEFAULT_CHAT_WIDTH)}
             onKeyDown={(e) => {
-              if (e.key === 'ArrowLeft') setWidth(Math.max(MIN_CHAT, chatWidth - 24))
-              if (e.key === 'ArrowRight') setWidth(chatWidth + 24)
+              if (e.key === 'ArrowLeft') setWidth(Math.max(MIN_CHAT, chatWidth - (side === 'left' ? 24 : -24)))
+              if (e.key === 'ArrowRight') setWidth(chatWidth + (side === 'left' ? 24 : -24))
             }}
             className="group relative w-3 shrink-0 cursor-col-resize focus:outline-none"
           >
@@ -378,7 +402,7 @@ function AiLayout({ trip }: { trip: Trip }) {
         </section>
 
         {view === 'chat' && (
-          <div className={cn(rail, 'ml-3')}>
+          <div className={cn(rail, side === 'left' ? 'ml-3' : 'mr-3')}>
             <Tip content="Show the trip">
               <button aria-label="Show trip" onClick={() => setView('split')} className="flex size-8 items-center justify-center rounded-full bg-sand-100 text-ink-700 transition hover:bg-sand-200">
                 <LayoutDashboard className="size-4" />
@@ -489,7 +513,11 @@ function ClassicLayout({ trip }: { trip: Trip }) {
             <Outlet />
           </main>
         </div>
-        {ai && chatOpen && <ChatPanel trip={trip} variant="side" />}
+        {ai && chatOpen && (
+          <div className="fixed right-4 bottom-4 z-40 flex h-[90%] w-[440px] max-w-[calc(100vw-2rem)] origin-bottom-right animate-pop-in overflow-hidden rounded-3xl border border-sand-200 bg-sand-50 shadow-lift">
+            <ChatPanel trip={trip} variant="side" onClose={() => setChatOpen(false)} />
+          </div>
+        )}
       </div>
     </div>
   )

@@ -56,8 +56,8 @@ export function BudgetSplit() {
               <div className="flex items-center gap-2">
                 <KindIcon kind={kind} className="size-6 rounded-md" />
                 <span className="text-sm font-medium text-ink-900">{LABEL[kind]}</span>
-                <span className="ml-auto text-xs font-medium text-ink-600 tabular-nums">{formatRange(range, trip.currency)}</span>
               </div>
+              <p className="mt-1 text-xs font-medium whitespace-nowrap text-ink-600 tabular-nums">{formatRange(range, trip.currency)}</p>
               <div className="relative mt-2 h-1.5 rounded-full bg-sand-200" role="img" aria-label={`${LABEL[kind]}: ${formatCompact(spent[kind], trip.currency)} chosen of ${formatRange(range, trip.currency)}`}>
                 <div className="absolute inset-y-0 rounded-full bg-ocean-100" style={{ left: `${(range.min / range.max) * 100}%`, right: 0 }} />
                 <div
@@ -65,8 +65,8 @@ export function BudgetSplit() {
                   style={{ width: `${Math.min(100, (spent[kind] / range.max) * 100)}%` }}
                 />
               </div>
-              <p className={cn('mt-1 text-[11px] tabular-nums', state === 'over' ? 'text-coral-600' : 'text-ink-400')}>
-                {spent[kind] > 0 ? `${formatCompact(spent[kind], trip.currency)} chosen${state === 'over' ? ' \u00b7 above range' : ''}` : 'Nothing chosen yet'}
+              <p className={cn('mt-1 text-[11px] whitespace-nowrap tabular-nums', state === 'over' ? 'text-coral-600' : 'text-ink-400')}>
+                {spent[kind] > 0 ? `${formatCompact(spent[kind], trip.currency)} chosen${state === 'over' ? ' \u00b7 over' : ''}` : 'Nothing chosen yet'}
               </p>
             </div>
           )

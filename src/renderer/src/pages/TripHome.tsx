@@ -379,10 +379,12 @@ export default function TripHome() {
 
       <div className="mt-7 flex flex-col gap-7">
       {hasPackage && <PackageCard />}
-      {(hasPackage || trip.budget != null) && <BudgetSplit />}
       <div className="flex min-w-0 flex-col gap-7">
+      {(hasPackage || trip.budget != null || issues.length > 0) && (
+      <div className="grid gap-7 @4xl:grid-cols-2">
+      {(hasPackage || trip.budget != null) && <BudgetSplit />}
       {issues.length > 0 && (
-        <div className="animate-rise rounded-3xl bg-sun-50 p-4 ring-1 ring-sun-100" aria-label="Plan checks">
+        <div className="animate-rise h-full rounded-2xl bg-sun-50 px-4 py-3.5 ring-1 ring-sun-100" aria-label="Plan checks">
           <p className="flex items-center gap-2 text-sm font-semibold text-sun-600">
             <AlertTriangle className="size-4" /> {issues.length} thing{issues.length === 1 ? '' : 's'} to sort out
           </p>
@@ -405,6 +407,8 @@ export default function TripHome() {
             </button>
           )}
         </div>
+      )}
+      </div>
       )}
 
       {(items.length > 0 || stops.length > 0) && (

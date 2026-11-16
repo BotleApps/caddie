@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Link } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { ArrowUp, Check, ChevronDown, Eraser, FileText, Loader2, Maximize2, Minimize2, Paperclip, Square, X } from 'lucide-react'
+import { ArrowLeftRight, ArrowUp, Check, ChevronDown, Eraser, FileText, Loader2, Maximize2, Minimize2, Paperclip, Square, X } from 'lucide-react'
 import type { Attachment, AttachmentInput, ChatMessage, Trip } from '@shared/types'
 import { useTrip, useUi } from '@/lib/store'
 import { ACCEPT, MAX_ATTACHMENTS, processFile } from '@/lib/attachments'
@@ -66,12 +66,18 @@ export function ChatPanel({
   trip,
   variant = 'side',
   maximized,
-  onToggleMax
+  onToggleMax,
+  onClose,
+  onSwitchSide,
+  switchTip
 }: {
   trip: Trip
   variant?: 'main' | 'side'
   maximized?: boolean
   onToggleMax?: () => void
+  onClose?: () => void
+  onSwitchSide?: () => void
+  switchTip?: string
 }) {
   const items = useTrip((s) => s.items)
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -217,7 +223,7 @@ export function ChatPanel({
   useEffect(() => {
     if (pendingPrompt && !busy) {
       const p = consumePrompt()
-      if (p) void send(p)
+      if (p) void send(p, useUi.getState().consumeAttachments())
     }
   }, [pendingPrompt, busy, consumePrompt, send])
 
@@ -267,7 +273,7 @@ export function ChatPanel({
 
   return (
     <aside
-      className={cn('relative flex h-full w-full flex-col', !main && 'border-l border-sand-200 bg-sand-50')}
+      className={cn('relative flex h-full w-full flex-col', !main && 'bg-sand-50')}
       onDragOver={(e) => {
         if ([...e.dataTransfer.types].includes('Files')) {
           e.preventDefault()
@@ -298,6 +304,20 @@ export function ChatPanel({
               <Eraser />
             </Button>
           </Tip>
+          {onSwitchSide && (
+            <Tip content={switchTip ?? 'Switch sides'}>
+              <Button variant="ghost" size="icon-sm" aria-label="Switch assistant side" onClick={onSwitchSide}>
+                <ArrowLeftRight />
+              </Button>
+            </Tip>
+          )}
+          {onClose && (
+            <Tip content="Hide assistant">
+              <Button variant="ghost" size="icon-sm" aria-label="Hide assistant" onClick={onClose}>
+                <X />
+              </Button>
+            </Tip>
+          )}
           {onToggleMax && (
             <Tip content={maximized ? 'Restore split view' : 'Maximize chat'}>
               <Button variant="ghost" size="icon-sm" aria-label={maximized ? 'Restore chat' : 'Maximize chat'} onClick={onToggleMax}>

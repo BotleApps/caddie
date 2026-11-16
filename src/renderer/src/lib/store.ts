@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { isFindPrompt } from '@shared/domain'
-import type { Item, OptionStatus, Trip, TripOption } from '@shared/types'
+import type { AttachmentInput, Item, OptionStatus, Trip, TripOption } from '@shared/types'
 
 interface TripState {
   tripId: string | null
@@ -53,6 +53,8 @@ interface UiState {
   focusIds: string[]
   setFocusIds: (ids: string[]) => void
   pendingPrompt: string | null
+  /** Files attached to the pending prompt; sent with it and then cleared. */
+  pendingAttachments: AttachmentInput[]
   /** Bumps whenever the UI hands a prompt to the assistant, so the send can be animated. */
   askCue: { id: number; prompt: string } | null
   editingOptionId: string | null
@@ -69,8 +71,9 @@ interface UiState {
   skipBudget: (tripId: string) => void
   setTripDialog: (open: boolean) => void
   setChatOpen: (open: boolean) => void
-  askAssistant: (prompt: string) => void
+  askAssistant: (prompt: string, attachments?: AttachmentInput[]) => void
   consumePrompt: () => string | null
+  consumeAttachments: () => AttachmentInput[]
   editOption: (id: string | null) => void
   newOption: (draft: OptionDraft | null) => void
   modalOpened: () => void
@@ -83,6 +86,7 @@ export const useUi = create<UiState>((set, get) => ({
   focusIds: [],
   setFocusIds: (ids) => set({ focusIds: ids }),
   pendingPrompt: null,
+  pendingAttachments: [],
   askCue: null,
   editingOptionId: null,
   draft: null,
@@ -95,7 +99,8 @@ export const useUi = create<UiState>((set, get) => ({
   skipBudget: (tripId) => set({ budgetSkipped: { ...get().budgetSkipped, [tripId]: true } }),
   setTripDialog: (tripDialog) => set({ tripDialog }),
   setChatOpen: (chatOpen) => set({ chatOpen }),
-  askAssistant: (prompt) => {
+  askAssistant: (prompt, attachments) => {
+    if (attachments) set({ pendingAttachments: attachments })
     const trip = useTrip.getState().trip
     // Finding options without a budget split lets one hotel eat the whole budget, so set the split first.
     if (trip && isFindPrompt(prompt) && !trip.budgetPlan && !get().budgetSkipped[trip.id]) {
@@ -108,6 +113,11 @@ export const useUi = create<UiState>((set, get) => ({
     const p = get().pendingPrompt
     if (p) set({ pendingPrompt: null })
     return p
+  },
+  consumeAttachments: () => {
+    const list = get().pendingAttachments
+    if (list.length) set({ pendingAttachments: [] })
+    return list
   },
   editOption: (editingOptionId) => set({ editingOptionId, draft: null }),
   newOption: (draft) => set({ draft, editingOptionId: null }),

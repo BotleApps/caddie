@@ -131,7 +131,7 @@ function DetailView({ option: o, item, trip, more, onToggleMore }: { option: Tri
   const scores = (['location', 'comfort', 'flexibility'] as const).filter((k) => o.scores[k] != null)
   const details = Object.entries(o.details)
   const changed = o.edited.map((k) => FIELD_LABELS[k] ?? k)
-  const hasMore = !!(o.url || o.pros.length || o.cons.length || scores.length || details.length || o.notes || o.imageUrls.length)
+  const hasMore = !!(o.url || o.cons.length || scores.length || details.length || o.notes || o.imageUrls.length)
 
   return (
     <div className="space-y-5">
@@ -184,6 +184,19 @@ function DetailView({ option: o, item, trip, more, onToggleMore }: { option: Tri
         </Row>
       </dl>
 
+      {o.pros.length > 0 && (
+        <div>
+          <p className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-ink-400 uppercase">Key highlights {edited('pros') && <MarkPill mark="edited" />}</p>
+          <ul className="mt-1.5 flex flex-wrap gap-1.5">
+            {o.pros.map((p, i) => (
+              <li key={i} className="rounded-full bg-ocean-50 px-2.5 py-1 text-xs text-ocean-700">
+                {p}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {o.recommendReason && (
         <div className="rounded-xl bg-sun-50 px-3.5 py-2.5 text-sm text-ink-800 ring-1 ring-sun-100">
           <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-sun-600 uppercase">
@@ -218,26 +231,13 @@ function DetailView({ option: o, item, trip, more, onToggleMore }: { option: Tri
 
       <button type="button" onClick={onToggleMore} aria-expanded={more} className="flex items-center gap-1.5 text-sm font-medium text-ink-500 transition hover:text-ink-900">
         <ChevronDown className={`size-4 transition ${more ? 'rotate-180' : ''}`} />
-        {more ? 'Fewer details' : hasMore ? 'More details: pros & cons, scores, notes, link' : 'More details'}
+        {more ? 'Fewer details' : hasMore ? 'More details: cons, scores, notes, link' : 'More details'}
       </button>
 
       {more && (
         <div className="space-y-5 border-t border-sand-200 pt-5">
-          {(o.pros.length > 0 || o.cons.length > 0) && (
+          {o.cons.length > 0 && (
             <div className="grid gap-4 sm:grid-cols-2">
-              {o.pros.length > 0 && (
-                <div>
-                  <p className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-ink-400 uppercase">Pros {edited('pros') && <MarkPill mark="edited" />}</p>
-                  <ul className="mt-1 space-y-1 text-sm text-ink-800">
-                    {o.pros.map((p, i) => (
-                      <li key={i} className="flex gap-1.5">
-                        <span className="text-ocean-600">+</span>
-                        {p}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
               {o.cons.length > 0 && (
                 <div>
                   <p className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-ink-400 uppercase">Cons {edited('cons') && <MarkPill mark="edited" />}</p>

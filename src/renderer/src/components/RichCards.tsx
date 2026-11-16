@@ -167,7 +167,7 @@ export function StayCard({ option, item, trip, onOpen }: { option: TripOption; i
   const rec = useRecommendation(option.id)
   return (
     <div onClick={onOpen} className={cn(shell(option, !!rec), 'w-[290px] shrink-0')} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
-      <Hero option={option} kind="stay" className="h-36">
+      <Hero option={option} kind="stay" className="h-28">
         <div className="absolute top-3 left-3">
           <StatusBadge option={option} />
         </div>
@@ -186,8 +186,11 @@ export function StayCard({ option, item, trip, onOpen }: { option: TripOption; i
           </span>
         )}
       </Hero>
-      <div className="p-4">
-        <h4 className="line-clamp-2 font-display text-[17px] leading-snug font-bold text-ink-900">{option.title}</h4>
+      <div className="p-3.5">
+        <div className="flex items-start justify-between gap-3">
+          <h4 className="min-w-0 line-clamp-2 font-display text-[16px] leading-snug font-bold text-ink-900">{option.title}</h4>
+          <PriceLine option={option} trip={trip} total={total} />
+        </div>
         {option.location && (
           <p className="mt-1 flex items-center gap-1 text-xs text-ink-500">
             <MapPin className="size-3.5 shrink-0" />
@@ -195,7 +198,7 @@ export function StayCard({ option, item, trip, onOpen }: { option: TripOption; i
           </p>
         )}
         {(cin || cout) && (
-          <div className="mt-3 flex items-stretch gap-1.5 text-xs">
+          <div className="mt-2.5 flex items-stretch gap-1.5 text-xs">
             <div className="flex-1 rounded-xl bg-sand-100 px-2.5 py-1.5">
               <p className="text-[10px] font-semibold tracking-wider text-ink-400 uppercase">Check-in</p>
               <p className="font-medium text-ink-900">{day(cin) || '—'}</p>
@@ -212,19 +215,9 @@ export function StayCard({ option, item, trip, onOpen }: { option: TripOption; i
             </div>
           </div>
         )}
-        <div className="mt-3 flex items-end justify-between gap-2">
-          <PriceLine option={option} trip={trip} total={total} />
-        </div>
-        <div className="mt-2.5 flex items-center justify-between gap-2">
-          {option.details.Confirmation && <span className="truncate rounded-md bg-ocean-50 px-2 py-1 font-mono text-[11px] text-ocean-700">{option.details.Confirmation}</span>}
-        </div>
-        {option.pros.length > 0 && (
-          <div className="mt-2.5 flex flex-wrap gap-1">
-            {option.pros.slice(0, 2).map((p) => (
-              <span key={p} className="rounded-full bg-ocean-50 px-2 py-0.5 text-[11px] text-ocean-700">
-                {p}
-              </span>
-            ))}
+        {option.details.Confirmation && (
+          <div className="mt-2.5">
+            <span className="truncate rounded-md bg-ocean-50 px-2 py-1 font-mono text-[11px] text-ocean-700">{option.details.Confirmation}</span>
           </div>
         )}
       </div>

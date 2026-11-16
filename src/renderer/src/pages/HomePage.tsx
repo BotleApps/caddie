@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, ArrowUp, CalendarDays, MapPin, PenLine, Plus, Sparkles, Trash2, Users } from 'lucide-react'
+import { ArrowRight, ArrowUp, CalendarDays, FileText, Loader2, MapPin, Paperclip, PenLine, Plus, Sparkles, Trash2, Users, X } from 'lucide-react'
 import { formatDateRange, formatMoney } from '@shared/domain'
-import type { Trip } from '@shared/types'
+import type { AttachmentInput, ModelInfo, Trip } from '@shared/types'
 import { TopBar } from '@/components/TopBar'
 import { TripDialog } from '@/components/TripDialog'
-import { Button, Card } from '@/components/ui'
+import { Button, Card, Tip } from '@/components/ui'
+import { ACCEPT, MAX_ATTACHMENTS, processFile } from '@/lib/attachments'
 import { toast } from '@/lib/toast'
 import { useMode, useSettings } from '@/lib/settings'
 import { useTrip, useUi } from '@/lib/store'
@@ -175,20 +176,49 @@ function TripGrid({ trips, remove }: { trips: Trip[] | null; remove: (t: Trip) =
 function AiHome({ trips, remove, onManual }: { trips: Trip[] | null; remove: (t: Trip) => Promise<void>; onManual: () => void }) {
   const navigate = useNavigate()
   const askAssistant = useUi((s) => s.askAssistant)
+  const settings = useSettings((s) => s.settings)
   const [text, setText] = useState('')
   const [starting, setStarting] = useState(false)
+  const [attachments, setAttachments] = useState<AttachmentInput[]>([])
+  const [reading, setReading] = useState(0)
+  const [attachError, setAttachError] = useState<string | null>(null)
+  const [models, setModels] = useState<ModelInfo[]>([])
   const input = useRef<HTMLTextAreaElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const canStart = (!!text.trim() || attachments.length > 0) && reading === 0 && !starting
 
   useEffect(() => input.current?.focus(), [])
+  useEffect(() => {
+    void window.api.settings.listModels().then(setModels).catch(() => setModels([]))
+  }, [])
+
+  async function addFiles(files: File[]): Promise<void> {
+    const room = MAX_ATTACHMENTS - attachments.length
+    if (files.length > room) setAttachError(`You can attach up to ${MAX_ATTACHMENTS} files at a time.`)
+    const picked = files.slice(0, Math.max(room, 0))
+    if (!picked.length) return
+    setAttachError(null)
+    setReading((n) => n + picked.length)
+    for (const file of picked) {
+      try {
+        const processed = await processFile(file)
+        setAttachments((a) => [...a, processed])
+      } catch (err) {
+        setAttachError(err instanceof Error ? err.message : String(err))
+      } finally {
+        setReading((n) => n - 1)
+      }
+    }
+  }
 
   async function start(): Promise<void> {
-    const t = text.trim()
-    if (!t || starting) return
+    if (!canStart) return
+    const t = text.trim() || 'Plan a trip from the attached files'
     setStarting(true)
     const trip = await window.api.trips.create({ name: 'New trip' }, [])
     // Load it before navigating so the trip screen and the first message appear immediately.
     await useTrip.getState().load(trip.id)
-    askAssistant(t)
+    askAssistant(t, attachments)
     navigate(`/trip/${trip.id}`)
   }
 
@@ -219,6 +249,36 @@ function AiHome({ trips, remove, onManual }: { trips: Trip[] | null; remove: (t:
                 void start()
               }}
             >
+              {(attachments.length > 0 || reading > 0) && (
+                <div className="flex flex-wrap gap-2 px-2 pt-1 pb-2" aria-label="Attachments">
+                  {attachments.map((a) => (
+                    <div key={a.id} className="flex max-w-[210px] items-center gap-2 rounded-xl bg-sand-100 py-1 pr-1.5 pl-1">
+                      {a.thumb ? (
+                        <img src={a.thumb} alt="" className="size-9 rounded-lg object-cover" />
+                      ) : (
+                        <span className="flex size-9 items-center justify-center rounded-lg bg-sand-200 text-ink-500">
+                          <FileText className="size-4" />
+                        </span>
+                      )}
+                      <span className="min-w-0 truncate text-xs font-medium text-ink-800">{a.name}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${a.name}`}
+                        onClick={() => setAttachments((list) => list.filter((x) => x.id !== a.id))}
+                        className="rounded-full p-1 text-ink-400 hover:bg-sand-200 hover:text-ink-900"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                  {reading > 0 && (
+                    <div className="flex items-center gap-2 rounded-xl bg-sand-100 px-3 py-2 text-xs text-ink-500">
+                      <Loader2 className="size-3.5 animate-spin" /> Reading {reading} file{reading === 1 ? '' : 's'}…
+                    </div>
+                  )}
+                </div>
+              )}
+              {attachError && <p className="px-3 pt-1 text-xs text-coral-600">{attachError}</p>}
               <textarea
                 ref={input}
                 value={text}
@@ -233,15 +293,57 @@ function AiHome({ trips, remove, onManual }: { trips: Trip[] | null; remove: (t:
                 placeholder="e.g. 5 days in Kerala in December with my parents, relaxed pace, around ₹1.5 lakh…"
                 className="w-full resize-none bg-transparent px-3 pt-2 text-[18px] leading-relaxed placeholder:text-ink-300 focus:outline-none"
               />
-              <div className="flex items-center justify-between px-2 pt-1">
-                <span className="text-xs text-ink-400">Press Enter to start</span>
-                <button
-                  type="submit"
-                  disabled={!text.trim() || starting}
-                  className="flex h-10 items-center gap-2 rounded-full bg-ink-900 pr-3 pl-5 text-sm font-semibold text-white transition hover:bg-ink-700 disabled:bg-sand-200 disabled:text-ink-300"
-                >
-                  Start planning <ArrowUp className="size-4 rotate-45" />
-                </button>
+              <div className="flex items-center justify-between gap-2 px-2 pt-1">
+                <div className="flex min-w-0 items-center gap-1">
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    multiple
+                    accept={ACCEPT}
+                    aria-label="Attach files"
+                    className="hidden"
+                    onChange={(e) => {
+                      void addFiles([...(e.target.files ?? [])])
+                      e.target.value = ''
+                    }}
+                  />
+                  <Tip content="Attach a PDF, screenshot or document">
+                    <button
+                      type="button"
+                      aria-label="Attach"
+                      onClick={() => fileRef.current?.click()}
+                      className="flex size-9 shrink-0 items-center justify-center rounded-full text-ink-500 transition hover:bg-sand-200 hover:text-ink-900"
+                    >
+                      <Paperclip className="size-[18px]" />
+                    </button>
+                  </Tip>
+                  <Tip content="Model used by the assistant">
+                    <select
+                      aria-label="Model"
+                      value={settings?.llmModel ?? ''}
+                      onChange={(e) => void useSettings.getState().update({ llmModel: e.target.value })}
+                      className="min-w-0 max-w-[260px] truncate rounded-full bg-transparent px-2.5 py-1.5 font-mono text-xs text-ink-600 transition hover:bg-sand-100 focus:outline-none"
+                    >
+                      {!settings?.llmModel && <option value="">No model set</option>}
+                      {settings?.llmModel && !models.some((m) => m.id === settings.llmModel) && <option value={settings.llmModel}>{settings.llmModel}</option>}
+                      {models.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.id}
+                        </option>
+                      ))}
+                    </select>
+                  </Tip>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  <span className="hidden text-xs text-ink-400 sm:inline">Press Enter to start</span>
+                  <button
+                    type="submit"
+                    disabled={!canStart}
+                    className="flex h-10 items-center gap-2 rounded-full bg-ink-900 pr-3 pl-5 text-sm font-semibold text-white transition hover:bg-ink-700 disabled:bg-sand-200 disabled:text-ink-300"
+                  >
+                    Start planning <ArrowUp className="size-4 rotate-45" />
+                  </button>
+                </div>
               </div>
             </form>
 
