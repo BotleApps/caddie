@@ -1,0 +1,191 @@
+import { BrowserWindow, WebContentsView, session, type WebContents } from 'electron'
+import type { Bounds, BrowserState } from '../shared/types'
+
+const PARTITION = 'persist:research'
+const MAX_TEXT = 12_000
+// The agent must never complete a purchase, so clicks on these labels are refused.
+const BLOCKED_CLICK = /\b(pay|payment|checkout|check out|purchase|place order|confirm (and|&) pay|complete booking|book now|reserve now|buy now)\b/i
+
+let view: WebContentsView | null = null
+let win: BrowserWindow | null = null
+let agentActive = false
+
+const wc = (): WebContents => {
+  if (!view) throw new Error('Research browser not ready')
+  return view.webContents
+}
+
+export function getBrowserState(): BrowserState {
+  if (!view) return { url: '', title: '', loading: false, canGoBack: false, canGoForward: false, agentActive }
+  const w = view.webContents
+  return {
+    url: w.getURL(),
+    title: w.getTitle(),
+    loading: w.isLoading(),
+    canGoBack: w.navigationHistory.canGoBack(),
+    canGoForward: w.navigationHistory.canGoForward(),
+    agentActive
+  }
+}
+
+function emitState(): void {
+  if (win && !win.isDestroyed()) win.webContents.send('browser:state', getBrowserState())
+}
+
+export function setAgentActive(active: boolean): void {
+  agentActive = active
+  emitState()
+}
+
+export function attachResearchBrowser(window: BrowserWindow): void {
+  win = window
+  const ses = session.fromPartition(PARTITION)
+  ses.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'fullscreen'))
+  ses.on('will-download', (event) => event.preventDefault())
+
+  view = new WebContentsView({
+    webPreferences: { partition: PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false }
+  })
+  view.setBackgroundColor('#ffffff')
+  view.setVisible(false)
+  view.setBounds({ x: 0, y: 0, width: 1200, height: 800 })
+  window.contentView.addChildView(view)
+
+  const w = view.webContents
+  // Present as regular Chrome; some travel sites reject the Electron UA.
+  w.setUserAgent(w.getUserAgent().replace(/ (Electron|my-vacation-assistant|Wayfinder)\/\S+/g, ''))
+  w.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url)) void w.loadURL(url)
+    return { action: 'deny' }
+  })
+  w.on('will-navigate', (event, url) => {
+    if (!/^https?:\/\//.test(url)) event.preventDefault()
+  })
+  for (const ev of ['did-start-loading', 'did-stop-loading', 'did-navigate', 'did-navigate-in-page', 'page-title-updated'] as const)
+    w.on(ev as 'did-stop-loading', emitState)
+}
+
+export function setBrowserBounds(bounds: Bounds | null): void {
+  if (!view) return
+  const visible = !!bounds && bounds.width > 0 && bounds.height > 0
+  if (visible && bounds) view.setBounds({ x: Math.round(bounds.x), y: Math.round(bounds.y), width: Math.round(bounds.width), height: Math.round(bounds.height) })
+  view.setVisible(visible)
+}
+
+function normaliseUrl(input: string): string {
+  const s = input.trim()
+  if (/^https?:\/\//i.test(s)) return s
+  if (/^[\w-]+(\.[\w-]+)+(\/|$)/.test(s)) return `https://${s}`
+  return `https://duckduckgo.com/?q=${encodeURIComponent(s)}`
+}
+
+function waitForLoad(timeout = 25_000): Promise<void> {
+  const w = wc()
+  return new Promise((resolve) => {
+    let done = false
+    const finish = (): void => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      w.off('did-stop-loading', onStop)
+      // let client-side rendering settle
+      setTimeout(resolve, 1200)
+    }
+    const onStop = (): void => finish()
+    const timer = setTimeout(finish, timeout)
+    w.on('did-stop-loading', onStop)
+    setTimeout(() => !w.isLoading() && finish(), 700)
+  })
+}
+
+export async function navigate(url: string): Promise<void> {
+  const target = normaliseUrl(url)
+  const loaded = waitForLoad()
+  wc().loadURL(target).catch(() => undefined)
+  await loaded
+}
+
+export const goBack = (): void => wc().navigationHistory.goBack()
+export const goForward = (): void => wc().navigationHistory.goForward()
+export const reload = (): void => wc().reload()
+export const stop = (): void => wc().stop()
+
+const READ_SCRIPT = (offset: number, max: number, links: boolean): string => `(() => {
+  const clean = (s) => (s || '').replace(/[ \\t]+/g, ' ').replace(/\\n\\s*\\n\\s*\\n+/g, '\\n\\n').trim();
+  const text = clean(document.body ? document.body.innerText : '');
+  const out = { url: location.href, title: document.title, image: document.querySelector('meta[property="og:image"]')?.content || undefined, totalChars: text.length, offset: ${offset}, text: text.slice(${offset}, ${offset + max}) };
+  if (${links}) {
+    const seen = new Set();
+    out.links = [...document.querySelectorAll('a[href]')]
+      .map(a => ({ text: clean(a.innerText).slice(0, 90), href: a.href }))
+      .filter(l => l.text && l.href.startsWith('http') && !seen.has(l.href) && seen.add(l.href))
+      .slice(0, 60);
+  }
+  return out;
+})()`
+
+export async function readPage(offset = 0, includeLinks = false): Promise<unknown> {
+  return wc().executeJavaScript(READ_SCRIPT(Math.max(0, offset | 0), MAX_TEXT, includeLinks))
+}
+
+export async function search(query: string): Promise<unknown> {
+  await navigate(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`)
+  const results = (await wc().executeJavaScript(`(() =>
+    [...document.querySelectorAll('.result')].slice(0, 10).map(r => {
+      const a = r.querySelector('a.result__a');
+      let href = a ? a.href : '';
+      try { const u = new URL(href); if (u.searchParams.get('uddg')) href = u.searchParams.get('uddg'); } catch {}
+      return { title: a ? a.innerText.trim() : '', url: href, snippet: (r.querySelector('.result__snippet')?.innerText || '').trim() };
+    }).filter(r => r.url)
+  )()`)) as unknown[]
+  if (results.length) return { query, results }
+  return { query, note: 'No structured results; page text follows', page: await readPage() }
+}
+
+const FIND_SCRIPT = (needle: string, mode: 'click' | 'field'): string => `(() => {
+  const needle = ${JSON.stringify(needle.toLowerCase())};
+  const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+  const labelOf = (el) => [el.innerText, el.value, el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.getAttribute('name'), el.getAttribute('title'),
+    el.id && document.querySelector('label[for="' + CSS.escape(el.id) + '"]')?.innerText].filter(Boolean).join(' ').replace(/\\s+/g, ' ').trim();
+  const sel = ${mode === 'click' ? `'a, button, [role=button], [role=link], [role=tab], [role=option], input[type=submit], input[type=button], label, summary, li[onclick], div[onclick]'` : `'input:not([type=hidden]):not([type=submit]):not([type=button]), textarea, [contenteditable=true], [role=combobox], [role=searchbox]'`};
+  const els = [...document.querySelectorAll(sel)].filter(visible);
+  const scored = els.map(el => { const l = labelOf(el).toLowerCase(); return { el, l, s: l === needle ? 3 : l.startsWith(needle) ? 2 : l.includes(needle) ? 1 : 0 }; })
+    .filter(x => x.s > 0).sort((a, b) => b.s - a.s || a.l.length - b.l.length);
+  const hit = scored[0] || ${mode === 'field' ? 'els.map(el => ({ el, l: labelOf(el) }))[0]' : 'null'};
+  if (!hit) return null;
+  hit.el.scrollIntoView({ block: 'center' });
+  ${mode === 'click' ? 'hit.el.click();' : 'hit.el.focus(); if (hit.el.select) hit.el.select();'}
+  return { matched: labelOf(hit.el).slice(0, 120) };
+})()`
+
+export async function click(text: string): Promise<unknown> {
+  if (BLOCKED_CLICK.test(text)) throw new Error('Refused: the research assistant never books or pays. Ask the user to do this step.')
+  const before = wc().getURL()
+  const hit = (await wc().executeJavaScript(FIND_SCRIPT(text, 'click'))) as { matched: string } | null
+  if (!hit) return { ok: false, error: `No clickable element matching "${text}"` }
+  if (BLOCKED_CLICK.test(hit.matched)) return { ok: false, error: 'Matched a booking/payment control; not clicking.' }
+  await waitForLoad(15_000)
+  return { ok: true, clicked: hit.matched, navigated: wc().getURL() !== before, url: wc().getURL(), title: wc().getTitle() }
+}
+
+export async function fill(field: string, value: string, submit: boolean): Promise<unknown> {
+  const w = wc()
+  const hit = (await w.executeJavaScript(FIND_SCRIPT(field, 'field'))) as { matched: string } | null
+  if (!hit) return { ok: false, error: `No input matching "${field}"` }
+  await w.insertText(value)
+  if (submit) {
+    w.sendInputEvent({ type: 'keyDown', keyCode: 'Return' })
+    w.sendInputEvent({ type: 'char', keyCode: '\r' })
+    w.sendInputEvent({ type: 'keyUp', keyCode: 'Return' })
+    await waitForLoad(15_000)
+  } else {
+    await new Promise((r) => setTimeout(r, 600))
+  }
+  return { ok: true, field: hit.matched, url: w.getURL() }
+}
+
+export async function scroll(direction: 'down' | 'up'): Promise<unknown> {
+  await wc().executeJavaScript(`window.scrollBy(0, ${direction === 'up' ? -1 : 1} * window.innerHeight * 0.9)`)
+  await new Promise((r) => setTimeout(r, 800))
+  return { ok: true }
+}

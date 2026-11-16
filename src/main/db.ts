@@ -1,0 +1,457 @@
+import Database from 'better-sqlite3'
+import { randomUUID } from 'node:crypto'
+import { EventEmitter } from 'node:events'
+import { safeStorage } from 'electron'
+import { DEFAULT_WEIGHTS } from '../shared/domain'
+import type {
+  Attachment,
+  ChatMessage,
+  Item,
+  ItemInput,
+  MessageRole,
+  OptionInput,
+  Settings,
+  SettingsInput,
+  Stop,
+  StopInput,
+  Trip,
+  TripInput,
+  TripOption
+} from '../shared/types'
+
+/** An attachment as saved: the preview plus any text extracted from it. */
+export interface StoredAttachment extends Attachment {
+  text?: string
+}
+
+let db: Database.Database
+
+/** Emits the tripId whenever trip data changes, so every window can refresh. */
+export const dataEvents = new EventEmitter()
+
+export function initDb(file: string): void {
+  db = new Database(file)
+  db.pragma('journal_mode = WAL')
+  db.pragma('foreign_keys = ON')
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS trips (
+      id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS items (
+      id TEXT PRIMARY KEY,
+      trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+      data TEXT NOT NULL, created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS options (
+      id TEXT PRIMARY KEY,
+      trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+      item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+      data TEXT NOT NULL, created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS messages (
+      id TEXT PRIMARY KEY,
+      trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+      role TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS geocache (query TEXT PRIMARY KEY, lat REAL, lng REAL);
+    CREATE INDEX IF NOT EXISTS idx_items_trip ON items(trip_id);
+    CREATE INDEX IF NOT EXISTS idx_options_trip ON options(trip_id);
+    CREATE INDEX IF NOT EXISTS idx_messages_trip ON messages(trip_id, created_at);
+  `)
+  // Databases created before quick replies existed lack this column.
+  const cols = db.prepare("PRAGMA table_info('messages')").all() as { name: string }[]
+  if (!cols.some((c) => c.name === 'replies')) db.exec('ALTER TABLE messages ADD COLUMN replies TEXT')
+  if (!cols.some((c) => c.name === 'attachments')) db.exec('ALTER TABLE messages ADD COLUMN attachments TEXT')
+}
+
+// Rows saved before stops, legs and photos existed lack these fields.
+const ITEM_DEFAULTS: Partial<Item> = { stopId: null, startDate: null, endDate: null, from: '', to: '' }
+const OPTION_DEFAULTS: Partial<TripOption> = { mode: null, imageUrl: '', lat: null, lng: null, recommendRank: null, recommendReason: '' }
+const normTrip = (t: Trip): Trip => ({ ...t, stops: t.stops ?? [], dayNotes: t.dayNotes ?? {} })
+const normItem = (i: Item): Item => ({ ...ITEM_DEFAULTS, ...i })
+const normOption = (o: TripOption): TripOption => ({ ...OPTION_DEFAULTS, ...o })
+
+const now = (): string => new Date().toISOString()
+
+function parseRows<T>(rows: unknown[]): T[] {
+  return (rows as { data: string }[]).map((r) => JSON.parse(r.data) as T)
+}
+
+function changed(tripId: string): void {
+  db.prepare('UPDATE trips SET updated_at = ? WHERE id = ?').run(now(), tripId)
+  dataEvents.emit('changed', tripId)
+}
+
+// ---------- trips ----------
+
+export function listTrips(): Trip[] {
+  return parseRows<Trip>(db.prepare('SELECT data FROM trips ORDER BY updated_at DESC').all()).map(normTrip)
+}
+
+export function getTrip(id: string): Trip | null {
+  const row = db.prepare('SELECT data FROM trips WHERE id = ?').get(id) as { data: string } | undefined
+  return row ? normTrip(JSON.parse(row.data) as Trip) : null
+}
+
+export function createTrip(input: TripInput, itemSeeds: ItemInput[] = []): Trip {
+  const ts = now()
+  const trip: Trip = {
+    name: 'New trip',
+    destinations: [],
+    startDate: null,
+    endDate: null,
+    adults: 2,
+    children: 0,
+    tripType: 'Leisure',
+    budget: null,
+    currency: getSettings().defaultCurrency,
+    preferences: '',
+    dayNotes: {},
+    stops: [],
+    ...input,
+    weights: { ...DEFAULT_WEIGHTS, ...input.weights },
+    id: randomUUID(),
+    createdAt: ts,
+    updatedAt: ts
+  }
+  db.transaction(() => {
+    db.prepare('INSERT INTO trips (id, data, updated_at) VALUES (?, ?, ?)').run(trip.id, JSON.stringify(trip), ts)
+    for (const seed of itemSeeds) insertItem(trip.id, seed)
+  })()
+  dataEvents.emit('changed', trip.id)
+  return trip
+}
+
+export function updateTrip(id: string, patch: TripInput): Trip {
+  const current = getTrip(id)
+  if (!current) throw new Error(`Trip ${id} not found`)
+  const next: Trip = {
+    ...current,
+    ...patch,
+    weights: { ...current.weights, ...patch.weights },
+    dayNotes: Object.fromEntries(
+      Object.entries({ ...current.dayNotes, ...patch.dayNotes }).filter(([, v]) => v.trim() !== '')
+    ),
+    id,
+    updatedAt: now()
+  }
+  db.prepare('UPDATE trips SET data = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(next), next.updatedAt, id)
+  dataEvents.emit('changed', id)
+  return next
+}
+
+// ---------- stops ----------
+
+export function addStop(tripId: string, input: StopInput): Stop {
+  const trip = getTrip(tripId)
+  if (!trip) throw new Error(`Trip ${tripId} not found`)
+  const stop: Stop = { name: 'New stop', startDate: null, endDate: null, notes: '', ...input, id: randomUUID() }
+  updateTrip(tripId, { stops: [...trip.stops, stop] })
+  return stop
+}
+
+export function updateStop(tripId: string, stopId: string, patch: StopInput): Stop {
+  const trip = getTrip(tripId)
+  const current = trip?.stops.find((s) => s.id === stopId)
+  if (!trip || !current) throw new Error(`Stop ${stopId} not found`)
+  const next: Stop = { ...current, ...patch, id: stopId }
+  updateTrip(tripId, { stops: trip.stops.map((s) => (s.id === stopId ? next : s)) })
+  return next
+}
+
+export function removeStop(tripId: string, stopId: string): void {
+  const trip = getTrip(tripId)
+  if (!trip) return
+  db.transaction(() => {
+    for (const item of listItems(tripId)) if (item.stopId === stopId) writeItem({ ...item, stopId: null })
+    updateTrip(tripId, { stops: trip.stops.filter((s) => s.id !== stopId) })
+  })()
+}
+
+export function removeTrip(id: string): void {
+  db.prepare('DELETE FROM trips WHERE id = ?').run(id)
+  dataEvents.emit('changed', id)
+}
+
+// ---------- items ----------
+
+export function listItems(tripId: string): Item[] {
+  return parseRows<Item>(db.prepare('SELECT data FROM items WHERE trip_id = ? ORDER BY created_at').all(tripId)).map(normItem)
+}
+
+export function getItem(id: string): Item | null {
+  const row = db.prepare('SELECT data FROM items WHERE id = ?').get(id) as { data: string } | undefined
+  return row ? normItem(JSON.parse(row.data) as Item) : null
+}
+
+function writeItem(item: Item): void {
+  db.prepare('UPDATE items SET data = ? WHERE id = ?').run(JSON.stringify(item), item.id)
+}
+
+function insertItem(tripId: string, input: ItemInput): Item {
+  const item: Item = {
+    title: '',
+    requirements: '',
+    stopId: null,
+    startDate: null,
+    endDate: null,
+    from: '',
+    to: '',
+    ...input,
+    id: randomUUID(),
+    tripId,
+    createdAt: now()
+  }
+  db.prepare('INSERT INTO items (id, trip_id, data, created_at) VALUES (?, ?, ?, ?)').run(
+    item.id,
+    tripId,
+    JSON.stringify(item),
+    item.createdAt
+  )
+  return item
+}
+
+export function createItem(tripId: string, input: ItemInput): Item {
+  if (!getTrip(tripId)) throw new Error(`Trip ${tripId} not found`)
+  const item = insertItem(tripId, input)
+  changed(tripId)
+  return item
+}
+
+export function updateItem(id: string, patch: Partial<ItemInput>): Item {
+  const current = getItem(id)
+  if (!current) throw new Error(`Item ${id} not found`)
+  const next: Item = { ...current, ...patch, id, tripId: current.tripId }
+  writeItem(next)
+  changed(current.tripId)
+  return next
+}
+
+export function removeItem(id: string): void {
+  const current = getItem(id)
+  if (!current) return
+  db.prepare('DELETE FROM items WHERE id = ?').run(id)
+  changed(current.tripId)
+}
+
+// ---------- options ----------
+
+export function listOptions(tripId: string): TripOption[] {
+  return parseRows<TripOption>(
+    db.prepare('SELECT data FROM options WHERE trip_id = ? ORDER BY created_at').all(tripId)
+  ).map(normOption)
+}
+
+export function getOption(id: string): TripOption | null {
+  const row = db.prepare('SELECT data FROM options WHERE id = ?').get(id) as { data: string } | undefined
+  return row ? normOption(JSON.parse(row.data) as TripOption) : null
+}
+
+export function createOption(input: OptionInput): TripOption {
+  const item = getItem(input.itemId)
+  if (!item) throw new Error(`Item ${input.itemId} not found`)
+  const trip = getTrip(item.tripId)!
+  const ts = now()
+  const option: TripOption = {
+    title: 'Untitled option',
+    provider: '',
+    url: '',
+    price: null,
+    currency: trip.currency,
+    priceUnit: 'total',
+    rating: null,
+    reviewCount: null,
+    location: '',
+    lat: null,
+    lng: null,
+    mode: null,
+    imageUrl: '',
+    startAt: null,
+    endAt: null,
+    pros: [],
+    cons: [],
+    notes: '',
+    details: {},
+    scores: {},
+    status: 'idea',
+    selected: false,
+    source: 'manual',
+    recommendRank: null,
+    recommendReason: '',
+    ...input,
+    id: randomUUID(),
+    tripId: item.tripId,
+    createdAt: ts,
+    updatedAt: ts
+  }
+  db.prepare('INSERT INTO options (id, trip_id, item_id, data, created_at) VALUES (?, ?, ?, ?, ?)').run(
+    option.id,
+    option.tripId,
+    option.itemId,
+    JSON.stringify(option),
+    ts
+  )
+  changed(option.tripId)
+  return option
+}
+
+function writeOption(o: TripOption): void {
+  db.prepare('UPDATE options SET data = ?, item_id = ? WHERE id = ?').run(JSON.stringify(o), o.itemId, o.id)
+}
+
+export function updateOption(id: string, patch: Partial<OptionInput>): TripOption {
+  const current = getOption(id)
+  if (!current) throw new Error(`Option ${id} not found`)
+  const next: TripOption = {
+    ...current,
+    ...patch,
+    scores: { ...current.scores, ...patch.scores },
+    // empty-string values remove a detail key
+    details: Object.fromEntries(
+      Object.entries({ ...current.details, ...patch.details }).filter(([, v]) => v !== '')
+    ),
+    id,
+    tripId: current.tripId,
+    updatedAt: now()
+  }
+  writeOption(next)
+  changed(current.tripId)
+  return next
+}
+
+/** Marks one option as the package pick for its item and unmarks its siblings. */
+export function chooseOption(id: string): void {
+  const target = getOption(id)
+  if (!target) throw new Error(`Option ${id} not found`)
+  db.transaction(() => {
+    for (const o of listOptions(target.tripId)) {
+      if (o.itemId !== target.itemId) continue
+      const selected = o.id === id
+      if (o.selected === selected && !(selected && o.status === 'idea')) continue
+      writeOption({
+        ...o,
+        selected,
+        status: selected && o.status === 'idea' ? 'shortlist' : o.status,
+        updatedAt: now()
+      })
+    }
+  })()
+  changed(target.tripId)
+}
+
+export function removeOption(id: string): void {
+  const current = getOption(id)
+  if (!current) return
+  db.prepare('DELETE FROM options WHERE id = ?').run(id)
+  changed(current.tripId)
+}
+
+// ---------- chat ----------
+
+export function listMessages(tripId: string): ChatMessage[] {
+  return listMessagesFull(tripId).map((m) => ({
+    ...m,
+    attachments: m.attachments?.map(({ text: _text, ...a }) => a)
+  }))
+}
+
+/** Like listMessages but keeps extracted attachment text, for rebuilding the model's context. */
+export function listMessagesFull(tripId: string): (Omit<ChatMessage, 'attachments'> & { attachments?: StoredAttachment[] })[] {
+  const rows = db
+    .prepare('SELECT id, trip_id AS tripId, role, content, replies, attachments, created_at AS createdAt FROM messages WHERE trip_id = ? ORDER BY created_at, rowid')
+    .all(tripId) as (Omit<ChatMessage, 'replies' | 'attachments'> & { replies: string | null; attachments: string | null })[]
+  return rows.map(({ replies, attachments, ...m }) => ({
+    ...m,
+    ...(replies ? { replies: JSON.parse(replies) as string[] } : {}),
+    ...(attachments ? { attachments: JSON.parse(attachments) as StoredAttachment[] } : {})
+  }))
+}
+
+export function addMessage(tripId: string, role: MessageRole, content: string, attachments?: StoredAttachment[]): ChatMessage {
+  const msg: ChatMessage = { id: randomUUID(), tripId, role, content, createdAt: now() }
+  db.prepare('INSERT INTO messages (id, trip_id, role, content, attachments, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(
+    msg.id,
+    tripId,
+    role,
+    content,
+    attachments?.length ? JSON.stringify(attachments) : null,
+    msg.createdAt
+  )
+  return msg
+}
+
+export function setMessageReplies(id: string, replies: string[]): void {
+  db.prepare('UPDATE messages SET replies = ? WHERE id = ?').run(JSON.stringify(replies), id)
+}
+
+export function clearMessages(tripId: string): void {
+  db.prepare('DELETE FROM messages WHERE trip_id = ?').run(tripId)
+}
+
+// ---------- geocode cache ----------
+
+export function getGeocache(query: string): { lat: number | null; lng: number | null } | undefined {
+  return db.prepare('SELECT lat, lng FROM geocache WHERE query = ?').get(query) as { lat: number | null; lng: number | null } | undefined
+}
+
+export function putGeocache(query: string, lat: number | null, lng: number | null): void {
+  db.prepare('INSERT OR REPLACE INTO geocache (query, lat, lng) VALUES (?, ?, ?)').run(query, lat, lng)
+}
+
+// ---------- settings ----------
+
+function getSetting(key: string): string | null {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined
+  return row?.value ?? null
+}
+
+function putSetting(key: string, value: string | null): void {
+  if (value == null) db.prepare('DELETE FROM settings WHERE key = ?').run(key)
+  else db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value)
+}
+
+export function getSettings(): Settings {
+  return {
+    llmProvider: getSetting('llmProvider') === 'anthropic' ? 'anthropic' : 'openai',
+    llmBaseUrl: getSetting('llmBaseUrl') ?? 'http://localhost:11434/v1',
+    llmModel: getSetting('llmModel') ?? '',
+    apiKeySet: readApiKey() !== null,
+    aiConfigured: !!getSetting('llmModel'),
+    uiMode: (['ai', 'classic'] as const).find((m) => m === getSetting('uiMode')) ?? 'auto',
+    defaultCurrency: getSetting('defaultCurrency') ?? 'INR'
+  }
+}
+
+function readApiKey(): string | null {
+  const stored = getSetting('llmApiKey')
+  if (!stored) return null
+  try {
+    if (stored.startsWith('enc:')) return safeStorage.decryptString(Buffer.from(stored.slice(4), 'base64'))
+    return stored.replace(/^plain:/, '')
+  } catch {
+    // The keychain entry belongs to a different app name; drop the key so the user is asked again.
+    putSetting('llmApiKey', null)
+    return null
+  }
+}
+
+export function getApiKey(): string {
+  return readApiKey() ?? ''
+}
+
+export function setSettings(input: SettingsInput): Settings {
+  if (input.llmProvider !== undefined) putSetting('llmProvider', input.llmProvider)
+  if (input.uiMode !== undefined) putSetting('uiMode', input.uiMode)
+  if (input.llmBaseUrl !== undefined) putSetting('llmBaseUrl', input.llmBaseUrl.trim().replace(/\/+$/, ''))
+  if (input.llmModel !== undefined) putSetting('llmModel', input.llmModel.trim())
+  if (input.defaultCurrency !== undefined) putSetting('defaultCurrency', input.defaultCurrency)
+  if (input.llmApiKey !== undefined) {
+    const key = input.llmApiKey.trim()
+    if (!key) putSetting('llmApiKey', null)
+    else if (safeStorage.isEncryptionAvailable())
+      putSetting('llmApiKey', 'enc:' + safeStorage.encryptString(key).toString('base64'))
+    else putSetting('llmApiKey', 'plain:' + key)
+  }
+  return getSettings()
+}

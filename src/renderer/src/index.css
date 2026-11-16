@@ -1,0 +1,220 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Instrument Sans Variable', ui-sans-serif, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* neutral warm-white surfaces */
+  --color-sand-50: #ffffff;
+  --color-sand-100: #f6f5f2;
+  --color-sand-200: #ebe9e4;
+  --color-sand-300: #dcd9d1;
+  --color-sand-400: #c2beb3;
+
+  --color-ink-900: #14171c;
+  --color-ink-800: #20242b;
+  --color-ink-700: #3a3f48;
+  --color-ink-500: #6a707b;
+  --color-ink-400: #979ca6;
+  --color-ink-300: #c3c6cd;
+
+  /* lagoon: actions and "done" */
+  --color-ocean-50: #e8faf6;
+  --color-ocean-100: #c6f2e8;
+  --color-ocean-200: #8fe3d2;
+  --color-ocean-500: #12a58f;
+  --color-ocean-600: #0c8c79;
+  --color-ocean-700: #0a6f61;
+
+  /* sunrise: AI moments and highlights */
+  --color-coral-50: #fff1ec;
+  --color-coral-100: #ffd9cb;
+  --color-coral-500: #ff6b45;
+  --color-coral-600: #e5502b;
+
+  --color-sky-50: #edf4fb;
+  --color-sky-100: #d6e6f6;
+  --color-sky-500: #3b7cc4;
+  --color-sky-600: #2c66a6;
+
+  --color-sun-50: #fff7e0;
+  --color-sun-100: #ffe7a3;
+  --color-sun-400: #ffb81c;
+  --color-sun-600: #b27a00;
+
+  --shadow-card: 0 1px 2px rgba(20, 23, 28, 0.05), 0 0 0 1px rgba(20, 23, 28, 0.03);
+  --shadow-lift: 0 18px 40px -16px rgba(20, 23, 28, 0.28), 0 2px 8px rgba(20, 23, 28, 0.06);
+  --shadow-glow: 0 20px 60px -20px rgba(255, 107, 69, 0.45), 0 8px 24px -12px rgba(18, 165, 143, 0.4);
+
+  --animate-fade-in: fade-in 180ms ease-out;
+  --animate-pop-in: pop-in 200ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  --animate-rise: rise 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-drift: drift 18s ease-in-out infinite alternate;
+  --animate-tab-flash: tab-flash 2.2s ease-out both;
+  --animate-notice: notice 400ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+
+  @keyframes tab-flash {
+    0%, 40% { background-color: var(--color-ocean-100); box-shadow: 0 0 0 4px var(--color-ocean-100); }
+    100% { background-color: transparent; box-shadow: 0 0 0 4px transparent; }
+  }
+  @keyframes notice {
+    from { opacity: 0; transform: translateX(14px) scale(0.96); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(6px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes drift {
+    from { transform: translate3d(-3%, -2%, 0) scale(1); }
+    to { transform: translate3d(3%, 2%, 0) scale(1.08); }
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-sand-100 text-ink-900 font-sans antialiased;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  font-feature-settings: 'ss01', 'cv11';
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  letter-spacing: -0.02em;
+}
+
+input,
+textarea,
+[contenteditable],
+.selectable {
+  user-select: text;
+}
+
+.drag {
+  -webkit-app-region: drag;
+}
+.no-drag,
+.drag button,
+.drag a,
+.drag input,
+.drag select {
+  -webkit-app-region: no-drag;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-sand-300);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Hero backdrop: faint dot grid with two slow-moving colour washes. */
+.hero-dots {
+  background-image: radial-gradient(rgba(20, 23, 28, 0.09) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 38%, #000 30%, transparent 78%);
+}
+
+/* The composer wears a thin sunrise-to-lagoon edge. */
+.ai-edge {
+  background:
+    linear-gradient(var(--color-sand-50), var(--color-sand-50)) padding-box,
+    linear-gradient(120deg, #ff6b45, #ffb81c 40%, #12a58f 100%) border-box;
+  border: 1.5px solid transparent;
+}
+
+.ai-orb {
+  background: conic-gradient(from 210deg, #ff6b45, #ffb81c, #12a58f, #3b7cc4, #ff6b45);
+}
+
+.prose-chat {
+  line-height: 1.6;
+}
+.prose-chat p {
+  margin: 0.4rem 0;
+}
+.prose-chat ul,
+.prose-chat ol {
+  margin: 0.4rem 0;
+  padding-left: 1.2rem;
+}
+.prose-chat ul {
+  list-style: disc;
+}
+.prose-chat ol {
+  list-style: decimal;
+}
+.prose-chat li {
+  margin: 0.2rem 0;
+}
+.prose-chat li::marker {
+  color: var(--color-ink-400);
+}
+.prose-chat strong {
+  font-weight: 650;
+  color: var(--color-ink-900);
+}
+.prose-chat h1,
+.prose-chat h2,
+.prose-chat h3 {
+  font-family: var(--font-display);
+  font-weight: 650;
+  margin: 0.8rem 0 0.25rem;
+}
+.prose-chat a {
+  color: var(--color-ocean-700);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.prose-chat code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--color-sand-100);
+  padding: 0.05rem 0.3rem;
+  border-radius: 4px;
+}
+.prose-chat table {
+  display: block;
+  overflow-x: auto;
+  font-size: 0.85em;
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+}
+.prose-chat th,
+.prose-chat td {
+  border: 1px solid var(--color-sand-200);
+  padding: 0.25rem 0.55rem;
+  min-width: 6rem;
+  text-align: left;
+}
+.prose-chat th {
+  background: var(--color-sand-100);
+}

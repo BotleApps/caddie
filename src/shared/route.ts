@@ -1,0 +1,157 @@
+import { nightsBetween } from './domain'
+import type { Item, Stop, Trip, TripOption } from './types'
+
+const norm = (s: string): string =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+
+/** Loose place match: "North Goa (Candolim)" matches "Candolim" and "candolim beach". */
+export function samePlace(a: string, b: string): boolean {
+  const x = norm(a)
+  const y = norm(b)
+  return !!x && !!y && (x === y || x.includes(y) || y.includes(x))
+}
+
+export function sortedStops(trip: Pick<Trip, 'stops'>): Stop[] {
+  return [...(trip.stops ?? [])].sort((a, b) => (a.startDate ?? '9999').localeCompare(b.startDate ?? '9999'))
+}
+
+export const stopNights = (s: Stop): number | null => nightsBetween(s.startDate, s.endDate)
+
+export const chosenOption = (options: TripOption[], itemId: string): TripOption | undefined =>
+  options.find((o) => o.itemId === itemId && (o.selected || o.status === 'booked'))
+
+export interface Legs {
+  arrival: Item[]
+  /** One entry per consecutive pair of stops, even when nothing is planned yet. */
+  between: { from: Stop; to: Stop; items: Item[] }[]
+  departure: Item[]
+  other: Item[]
+}
+
+/** Sorts transport needs into arrival, transfers between stops, departure and everything else. */
+export function classifyTransport(trip: Pick<Trip, 'stops'>, items: Item[]): Legs {
+  const stops = sortedStops(trip)
+  const legs: Legs = {
+    arrival: [],
+    between: stops.slice(1).map((to, i) => ({ from: stops[i], to, items: [] })),
+    departure: [],
+    other: []
+  }
+  const last = stops.length - 1
+  for (const t of items.filter((i) => i.kind === 'transport')) {
+    if (!stops.length) {
+      legs.other.push(t)
+      continue
+    }
+    const to = stops.findIndex((s) => t.to && samePlace(t.to, s.name))
+    const from = stops.findIndex((s) => t.from && samePlace(t.from, s.name))
+    if (from >= 0 && to === from + 1) legs.between[from].items.push(t)
+    else if (to === 0 && from === -1) legs.arrival.push(t)
+    else if (from === last && to === -1) legs.departure.push(t)
+    else if (t.startDate) {
+      const day = t.startDate
+      const boundary = stops.findIndex((s, i) => i < last && s.endDate === day)
+      if (boundary >= 0) legs.between[boundary].items.push(t)
+      else if (stops[0].startDate && day <= stops[0].startDate) legs.arrival.push(t)
+      else if (stops[last].endDate && day >= stops[last].endDate) legs.departure.push(t)
+      else legs.other.push(t)
+    } else legs.other.push(t)
+  }
+  return legs
+}
+
+export interface PlanIssue {
+  id: string
+  level: 'warn' | 'info'
+  text: string
+  /** A message the user can send to have the assistant fix it. */
+  ask?: string
+}
+
+/** Finds gaps in the stay and transfer plan: nights without a bed, missing transfers, mismatched dates. */
+export function planIssues(trip: Trip, items: Item[], options: TripOption[]): PlanIssue[] {
+  const issues: PlanIssue[] = []
+  const stops = sortedStops(trip)
+  const tripNights = nightsBetween(trip.startDate, trip.endDate)
+
+  if (!stops.length) {
+    if (tripNights && tripNights > 0)
+      issues.push({
+        id: 'no-route',
+        level: 'warn',
+        text: `${tripNights} night${tripNights === 1 ? '' : 's'} to cover and no stay plan yet`,
+        ask: 'Plan where we should stay: decide the bases, nights per base and transfers.'
+      })
+    const legs = items.filter((i) => i.kind === 'transport')
+    if (legs.length === 1)
+      issues.push({
+        id: 'one-way',
+        level: 'warn',
+        text: /\b(return|back|home)\b/i.test(legs[0].title) ? 'Only the way back is planned, nothing to get there' : 'Only the way there is planned, nothing to get back home',
+        ask: /\b(return|back|home)\b/i.test(legs[0].title) ? 'Find ways to get there.' : 'Plan the way back home.'
+      })
+    return issues
+  }
+
+  stops.forEach((stop, i) => {
+    const nights = stopNights(stop)
+    if (nights == null) {
+      issues.push({ id: `dates-${stop.id}`, level: 'warn', text: `${stop.name} has no dates yet` })
+      return
+    }
+    const stays = items.filter((it) => it.kind === 'stay' && it.stopId === stop.id)
+    if (nights > 0 && !stays.length) {
+      issues.push({
+        id: `nostay-${stop.id}`,
+        level: 'warn',
+        text: `No stay planned for ${stop.name} (${nights} night${nights === 1 ? '' : 's'})`,
+        ask: `Find stays for ${stop.name}.`
+      })
+    }
+    for (const stay of stays) {
+      const pick = chosenOption(options, stay.id)
+      if (!pick) {
+        issues.push({ id: `choose-${stay.id}`, level: 'info', text: `Choose where to stay in ${stop.name}` })
+        continue
+      }
+      const cin = pick.startAt?.slice(0, 10)
+      const cout = pick.endAt?.slice(0, 10)
+      if ((cin && stop.startDate && cin !== stop.startDate) || (cout && stop.endDate && cout !== stop.endDate))
+        issues.push({
+          id: `mismatch-${pick.id}`,
+          level: 'warn',
+          text: `${pick.title} is booked ${cin ?? '?'} → ${cout ?? '?'} but ${stop.name} runs ${stop.startDate} → ${stop.endDate}`,
+          ask: `Fix the dates of ${pick.title} to match the ${stop.name} stop.`
+        })
+    }
+    const prev = stops[i - 1]
+    if (prev?.endDate && stop.startDate) {
+      if (stop.startDate > prev.endDate)
+        issues.push({ id: `gap-${stop.id}`, level: 'warn', text: `Nights between ${prev.name} and ${stop.name} (${prev.endDate} → ${stop.startDate}) have no stay`, ask: `Fix the gap between ${prev.name} and ${stop.name}.` })
+      else if (stop.startDate < prev.endDate)
+        issues.push({ id: `overlap-${stop.id}`, level: 'warn', text: `${prev.name} and ${stop.name} overlap (${stop.startDate} → ${prev.endDate})`, ask: `Fix the overlap between ${prev.name} and ${stop.name}.` })
+    }
+  })
+
+  const legs = classifyTransport(trip, items)
+  for (const leg of legs.between) {
+    if (!leg.items.length)
+      issues.push({ id: `transfer-${leg.to.id}`, level: 'warn', text: `No transfer planned from ${leg.from.name} to ${leg.to.name}`, ask: `Plan the transfer from ${leg.from.name} to ${leg.to.name}.` })
+  }
+  if (!legs.arrival.length)
+    issues.push({ id: 'arrival', level: 'info', text: `No transport planned to reach ${stops[0].name}`, ask: `Find ways to get to ${stops[0].name}.` })
+  if (!legs.departure.length)
+    issues.push({ id: 'departure', level: 'info', text: `No transport planned to head home from ${stops[stops.length - 1].name}`, ask: `Find ways to get home from ${stops[stops.length - 1].name}.` })
+
+  const first = stops[0]
+  const lastStop = stops[stops.length - 1]
+  if (trip.startDate && first.startDate && first.startDate !== trip.startDate)
+    issues.push({ id: 'start-mismatch', level: 'info', text: `Trip starts ${trip.startDate} but the first stop starts ${first.startDate}` })
+  if (trip.endDate && lastStop.endDate && lastStop.endDate !== trip.endDate)
+    issues.push({ id: 'end-mismatch', level: 'info', text: `Trip ends ${trip.endDate} but the last stop ends ${lastStop.endDate}` })
+
+  return issues
+}

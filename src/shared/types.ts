@@ -1,0 +1,186 @@
+export type ItemKind = 'transport' | 'stay' | 'activity'
+export type OptionStatus = 'idea' | 'shortlist' | 'booked' | 'rejected'
+export type PriceUnit = 'total' | 'per_person' | 'per_night' | 'per_person_per_night'
+export type CriterionKey = 'price' | 'rating' | 'location' | 'comfort' | 'flexibility'
+export type ScoreWeights = Record<CriterionKey, number>
+export type TransportMode = 'flight' | 'train' | 'bus' | 'car' | 'ferry' | 'other'
+
+/** A base the travellers sleep at for a run of nights; stops are contiguous. */
+export interface Stop {
+  id: string
+  name: string
+  /** Check-in day. */
+  startDate: string | null
+  /** Check-out day. */
+  endDate: string | null
+  notes: string
+}
+
+export type StopInput = Partial<Omit<Stop, 'id'>>
+
+export interface Trip {
+  id: string
+  name: string
+  destinations: string[]
+  startDate: string | null
+  endDate: string | null
+  adults: number
+  children: number
+  tripType: string
+  budget: number | null
+  currency: string
+  preferences: string
+  weights: ScoreWeights
+  /** Free-form plan per day, keyed by YYYY-MM-DD. */
+  dayNotes: Record<string, string>
+  /** Where the trip sleeps, in order. Empty for trips planned before stops existed. */
+  stops: Stop[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Item {
+  id: string
+  tripId: string
+  kind: ItemKind
+  title: string
+  requirements: string
+  /** The stop a stay or activity belongs to. */
+  stopId: string | null
+  /** Check-in / travel / activity day (YYYY-MM-DD). */
+  startDate: string | null
+  /** Check-out day for stays. */
+  endDate: string | null
+  /** Transport legs: where from and to. */
+  from: string
+  to: string
+  createdAt: string
+}
+
+export interface TripOption {
+  id: string
+  tripId: string
+  itemId: string
+  title: string
+  provider: string
+  url: string
+  price: number | null
+  currency: string
+  priceUnit: PriceUnit
+  rating: number | null
+  reviewCount: number | null
+  location: string
+  lat: number | null
+  lng: number | null
+  /** How a transport option travels. */
+  mode: TransportMode | null
+  /** A representative photo (https URL), e.g. the page's og:image. */
+  imageUrl: string
+  startAt: string | null
+  endAt: string | null
+  pros: string[]
+  cons: string[]
+  notes: string
+  details: Record<string, string>
+  scores: Partial<Record<CriterionKey, number>>
+  status: OptionStatus
+  selected: boolean
+  source: 'manual' | 'ai'
+  /** The assistant's pick order within its need (1 = best); how many are shown is capped by the number of options. */
+  recommendRank: number | null
+  /** Why the assistant recommends it, for this trip. */
+  recommendReason: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type MessageRole = 'user' | 'assistant' | 'tool'
+
+export interface BrowserState {
+  url: string
+  title: string
+  loading: boolean
+  canGoBack: boolean
+  canGoForward: boolean
+  /** True while the assistant is driving the browser. */
+  agentActive: boolean
+}
+
+export interface Bounds {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface Attachment {
+  id: string
+  name: string
+  kind: 'image' | 'document'
+  mediaType: string
+  /** Small data-URL preview shown in the chat. */
+  thumb?: string
+  /** Number of pages for PDFs. */
+  pages?: number
+  /** Characters of text extracted from a document. */
+  chars?: number
+}
+
+/** What the renderer sends when the user attaches a file; images and page renders carry base64 data. */
+export interface AttachmentInput extends Attachment {
+  text?: string
+  images?: { mediaType: string; data: string }[]
+}
+
+export interface ChatMessage {
+  id: string
+  tripId: string
+  role: MessageRole
+  content: string
+  /** Tappable answers the assistant offered after this message. */
+  replies?: string[]
+  attachments?: Attachment[]
+  createdAt: string
+}
+
+export type LlmProvider = 'anthropic' | 'openai'
+/** auto = AI-first when a model is configured, otherwise the classic form UI. */
+export type UiMode = 'auto' | 'ai' | 'classic'
+
+export interface ModelInfo {
+  id: string
+  name: string
+}
+
+export interface Settings {
+  llmProvider: LlmProvider
+  llmBaseUrl: string
+  llmModel: string
+  apiKeySet: boolean
+  /** True once a base URL and default model have been saved. */
+  aiConfigured: boolean
+  uiMode: UiMode
+  defaultCurrency: string
+}
+
+export interface SettingsInput {
+  llmProvider?: LlmProvider
+  uiMode?: UiMode
+  llmBaseUrl?: string
+  llmModel?: string
+  /** Empty string clears the key; undefined keeps it. */
+  llmApiKey?: string
+  defaultCurrency?: string
+}
+
+export type ChatEvent =
+  | { tripId: string; type: 'delta'; delta: string }
+  | { tripId: string; type: 'segment' }
+  | { tripId: string; type: 'done' }
+  | { tripId: string; type: 'error'; message: string }
+
+export type TripInput = Partial<Omit<Trip, 'id' | 'createdAt' | 'updatedAt'>>
+export type ItemInput = Partial<Omit<Item, 'id' | 'tripId' | 'createdAt'>> & { kind: ItemKind }
+export type OptionInput = Partial<Omit<TripOption, 'id' | 'tripId' | 'createdAt' | 'updatedAt'>> & {
+  itemId: string
+}

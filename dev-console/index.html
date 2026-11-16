@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wayfinder · Dev Console</title>
+    <style>
+      :root {
+        --bg: #0d1418;
+        --bg-soft: #121b20;
+        --panel: #16222a;
+        --panel-2: #1c2a33;
+        --border: #263842;
+        --text: #e9efe9;
+        --muted: #8d9ca3;
+        --accent: #1f8a85;
+        --accent-soft: #146560;
+        --coral: #e0704f;
+        --danger: #c65937;
+        --danger-soft: #6e2c1b;
+        --green: #3fb27f;
+        --amber: #eeb23f;
+        --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        font-size: 14px;
+        padding-bottom: 44vh;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: linear-gradient(180deg, #0f181d, var(--bg));
+        border-bottom: 1px solid var(--border);
+        padding: 16px 24px;
+      }
+      header h1 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 10px; }
+      header h1 .logo {
+        width: 26px; height: 26px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;
+        background: linear-gradient(135deg, var(--accent), #3b7cc4); font-size: 14px;
+      }
+      header h1 .serif { font-family: 'New York', ui-serif, Georgia, serif; }
+      .cwd { color: var(--muted); font-family: var(--mono); font-size: 12px; margin-top: 4px; }
+      .status { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+      .pill {
+        display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 10px;
+        border-radius: 999px; border: 1px solid var(--border); color: var(--muted); background: var(--bg-soft);
+      }
+      .pill .d { width: 7px; height: 7px; border-radius: 50%; background: #4b5a62; }
+      .pill.on { color: var(--text); border-color: #24574f; }
+      .pill.on .d { background: var(--green); box-shadow: 0 0 0 3px rgba(63, 178, 127, 0.18); }
+      .hint { color: var(--muted); font-size: 12.5px; margin-top: 10px; line-height: 1.5; }
+      .hint b { color: var(--text); }
+      main { padding: 8px 24px 24px; max-width: 1280px; margin: 0 auto; }
+      .group-title {
+        font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted);
+        margin: 26px 0 12px; font-weight: 600;
+      }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+      .card {
+        background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+        display: flex; flex-direction: column; gap: 10px;
+      }
+      .card.danger { border-color: var(--danger-soft); }
+      .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+      .card-title { font-weight: 600; font-size: 14.5px; }
+      .badge {
+        font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; padding: 2px 8px; border-radius: 999px;
+        border: 1px solid var(--border); color: var(--muted); white-space: nowrap;
+      }
+      .badge.interactive { color: var(--amber); border-color: #6f5317; }
+      .badge.task { color: #8fd3cd; border-color: #1f4a47; }
+      .badge.needs-key { color: #f3a184; border-color: #6e3a29; }
+      .desc { color: var(--muted); font-size: 12.5px; line-height: 1.45; flex: 1; }
+      .cmdline {
+        font-family: var(--mono); font-size: 12px; background: var(--bg-soft); border: 1px solid var(--border);
+        border-radius: 8px; padding: 8px 10px; color: #c9d6d3; overflow-x: auto; white-space: nowrap;
+      }
+      .actions { display: flex; gap: 8px; margin-top: 2px; }
+      button {
+        flex: 1; cursor: pointer; border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+        padding: 9px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+        transition: background 0.12s, border-color 0.12s, transform 0.05s;
+      }
+      button:hover { background: #233540; }
+      button:active { transform: translateY(1px); }
+      button.primary { background: var(--accent-soft); border-color: var(--accent); }
+      button.primary:hover { background: var(--accent); }
+      .card.danger button.primary { background: var(--danger-soft); border-color: var(--danger); }
+      .card.danger button.primary:hover { background: var(--danger); }
+      #console {
+        position: fixed; bottom: 0; left: 0; right: 0; height: 0; background: #070b0d; border-top: 1px solid var(--border);
+        transition: height 0.18s ease; display: flex; flex-direction: column; z-index: 20;
+      }
+      #console.open { height: 42vh; }
+      .console-bar {
+        display: flex; align-items: center; justify-content: space-between; padding: 8px 16px;
+        border-bottom: 1px solid var(--border); background: var(--bg-soft);
+      }
+      .console-bar .label { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+      .console-bar .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; background: #4b5a62; }
+      .console-bar .dot.running { background: var(--amber); animation: pulse 1s infinite; }
+      .console-bar .dot.done { background: var(--green); }
+      .console-bar .dot.error { background: var(--danger); }
+      @keyframes pulse { 50% { opacity: 0.3; } }
+      .console-actions { display: flex; gap: 8px; }
+      .console-actions button { flex: none; padding: 5px 12px; }
+      pre#output {
+        margin: 0; flex: 1; overflow: auto; padding: 14px 16px; font-family: var(--mono); font-size: 12.5px;
+        line-height: 1.5; color: #d3dcd9; white-space: pre-wrap; word-break: break-word;
+      }
+      .toast {
+        position: fixed; top: 16px; right: 16px; background: var(--panel-2); border: 1px solid var(--border);
+        border-radius: 8px; padding: 10px 14px; font-size: 12.5px; z-index: 50; opacity: 0; transform: translateY(-8px);
+        transition: opacity 0.2s, transform 0.2s;
+      }
+      .toast.show { opacity: 1; transform: translateY(0); }
+      .toast.error { border-color: var(--danger); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1><span class="logo">🧭</span><span class="serif">Wayfinder</span> · Dev Console</h1>
+      <div class="cwd" id="cwd"></div>
+      <div class="status" id="status"></div>
+      <div class="hint">
+        <b>Open in Terminal</b> runs the command in a real Terminal window, so the app keeps running after you close this page.
+        <b>Run here</b> streams output into the panel below. Use it for checks, tests and data tasks.
+      </div>
+    </header>
+
+    <main id="main"></main>
+
+    <div id="console">
+      <div class="console-bar">
+        <div class="label"><span class="dot" id="dot"></span><span id="console-label">idle</span></div>
+        <div class="console-actions">
+          <button id="stop-btn" style="display: none">Stop</button>
+          <button id="clear-btn">Clear</button>
+          <button id="close-btn">Close</button>
+        </div>
+      </div>
+      <pre id="output"></pre>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+      const main = document.getElementById('main');
+      const consoleEl = document.getElementById('console');
+      const outputEl = document.getElementById('output');
+      const dotEl = document.getElementById('dot');
+      const consoleLabel = document.getElementById('console-label');
+      const stopBtn = document.getElementById('stop-btn');
+      let currentReader = null;
+
+      document.getElementById('clear-btn').onclick = () => (outputEl.textContent = '');
+      document.getElementById('close-btn').onclick = closeConsole;
+      stopBtn.onclick = stopRun;
+
+      async function load() {
+        const data = await (await fetch('/api/commands')).json();
+        document.getElementById('cwd').textContent = `${data.cwd}  ·  data: ${data.dataDir}`;
+        renderGroups(data.commands);
+        paintStatus(data.status);
+        setInterval(refreshStatus, 2500);
+      }
+
+      async function refreshStatus() {
+        const res = await fetch('/api/status').catch(() => null);
+        if (res && res.ok) paintStatus(await res.json());
+      }
+
+      function paintStatus(s) {
+        const kb = s.dbSize == null ? 'no database yet' : `DB ${(s.dbSize / 1024).toFixed(0)} KB`;
+        const pills = [
+          [s.app, s.app ? 'Wayfinder running' : 'Wayfinder stopped'],
+          [s.devServer, 'Dev server :5173'],
+          [s.proxy, 'AI proxy :6655'],
+          [s.ollama, 'Ollama :11434'],
+          [s.lmstudio, 'LM Studio :1234'],
+          [s.dbSize != null, kb],
+          [s.testKey, s.testKey ? 'Test key set' : 'No test key'],
+        ];
+        document.getElementById('status').innerHTML = pills
+          .map(([on, label]) => `<span class="pill ${on ? 'on' : ''}"><span class="d"></span>${escapeHtml(label)}</span>`)
+          .join('');
+      }
+
+      function renderGroups(commands) {
+        const groups = {};
+        for (const c of commands) (groups[c.group] ||= []).push(c);
+        main.innerHTML = '';
+        for (const [group, cmds] of Object.entries(groups)) {
+          const title = document.createElement('div');
+          title.className = 'group-title';
+          title.textContent = group;
+          main.appendChild(title);
+          const grid = document.createElement('div');
+          grid.className = 'grid';
+          for (const c of cmds) grid.appendChild(renderCard(c));
+          main.appendChild(grid);
+        }
+      }
+
+      function renderCard(c) {
+        const card = document.createElement('div');
+        card.className = 'card' + (c.danger ? ' danger' : '');
+        const badgeClass = c.badge.replace(/\s+/g, '-');
+        card.innerHTML = `
+          <div class="card-head">
+            <div class="card-title">${escapeHtml(c.title)}</div>
+            <span class="badge ${escapeHtml(badgeClass)}">${escapeHtml(c.badge)}</span>
+          </div>
+          <div class="desc">${escapeHtml(c.desc)}</div>
+          <div class="cmdline">${escapeHtml(c.display)}</div>
+          <div class="actions">
+            <button class="primary" data-act="terminal">▶ Open in Terminal</button>
+            <button data-act="stream">Run here</button>
+          </div>`;
+        card.querySelector('[data-act="terminal"]').onclick = () => run(c, 'terminal');
+        card.querySelector('[data-act="stream"]').onclick = () => run(c, 'stream');
+        return card;
+      }
+
+      async function run(c, mode) {
+        if (c.danger && !confirm(`⚠️  ${c.title}\n\n${c.desc}\n\nContinue?`)) return;
+
+        if (mode === 'terminal') {
+          const res = await fetch('/api/terminal', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: c.id }),
+          });
+          const data = await res.json();
+          if (res.ok) toast('Opened in Terminal: ' + data.opened);
+          else toast(data.error || 'Failed', true);
+          return;
+        }
+
+        if (currentReader) await stopRun();
+        openConsole();
+        outputEl.textContent = '';
+        setStatus('running', c.title);
+        try {
+          const res = await fetch('/api/stream', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: c.id }),
+          });
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            appendOutput((data.error || 'Failed') + '\n');
+            setStatus('error', c.title);
+            return;
+          }
+          const reader = res.body.getReader();
+          currentReader = reader;
+          const decoder = new TextDecoder();
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            appendOutput(decoder.decode(value, { stream: true }));
+          }
+          setStatus(/\[exit 0\]\s*$/.test(outputEl.textContent) ? 'done' : 'error', c.title);
+        } catch (e) {
+          appendOutput('\n[stopped] ' + e.message + '\n');
+          setStatus('error', c.title);
+        } finally {
+          currentReader = null;
+          refreshStatus();
+        }
+      }
+
+      async function stopRun() {
+        if (!currentReader) return;
+        try { await currentReader.cancel(); } catch {}
+        appendOutput('\n[stopped by you]\n');
+      }
+
+      function setStatus(state, title) {
+        dotEl.className = 'dot ' + (['running', 'done', 'error'].includes(state) ? state : '');
+        consoleLabel.textContent = (state || 'idle') + (title ? ' · ' + title : '');
+        stopBtn.style.display = state === 'running' ? '' : 'none';
+      }
+
+      function appendOutput(text) {
+        const atBottom = outputEl.scrollHeight - outputEl.scrollTop - outputEl.clientHeight < 40;
+        outputEl.textContent += text;
+        if (atBottom) outputEl.scrollTop = outputEl.scrollHeight;
+      }
+
+      function openConsole() { consoleEl.classList.add('open'); }
+      function closeConsole() {
+        consoleEl.classList.remove('open');
+        stopRun();
+        setStatus('idle', '');
+      }
+
+      let toastTimer;
+      function toast(msg, isError) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = 'toast show' + (isError ? ' error' : '');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => (el.className = 'toast'), 3200);
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]);
+      }
+
+      load();
+    </script>
+  </body>
+</html>

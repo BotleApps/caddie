@@ -1,0 +1,142 @@
+import type { CriterionKey, Item, ItemKind, OptionStatus, PriceUnit, Trip, TripOption } from './types'
+
+/** What the "Find options" buttons ask the assistant, worded per kind so it stays within that one need. */
+export function findPrompt(item: Pick<Item, 'kind' | 'title'>, more = false): string {
+  const m = more ? 'more ' : ''
+  if (item.kind === 'stay') return `Find ${m}stays for “${item.title}”.`
+  if (item.kind === 'transport') return `Find ${m}transport options for “${item.title}”.`
+  return `Find ${m}activities for “${item.title}”.`
+}
+
+export const KINDS: { key: ItemKind; label: string; plural: string }[] = [
+  { key: 'transport', label: 'Transport', plural: 'Transport' },
+  { key: 'stay', label: 'Stay', plural: 'Stays' },
+  { key: 'activity', label: 'Activity', plural: 'Activities' }
+]
+
+export const STATUSES: { key: OptionStatus; label: string; hint: string }[] = [
+  { key: 'idea', label: 'Ideas', hint: 'Everything worth a look' },
+  { key: 'shortlist', label: 'Shortlist', hint: 'Serious contenders' },
+  { key: 'booked', label: 'Booked', hint: 'Confirmed & paid' },
+  { key: 'rejected', label: 'Passed', hint: 'Not for this trip' }
+]
+
+export const PRICE_UNITS: { key: PriceUnit; label: string }[] = [
+  { key: 'total', label: 'Total' },
+  { key: 'per_person', label: 'Per person' },
+  { key: 'per_night', label: 'Per night' },
+  { key: 'per_person_per_night', label: 'Per person / night' }
+]
+
+export const CRITERIA: { key: CriterionKey; label: string; auto: boolean; hint: string }[] = [
+  { key: 'price', label: 'Price', auto: true, hint: 'Cheapest option scores 10' },
+  { key: 'rating', label: 'Rating', auto: true, hint: 'Guest / review rating' },
+  { key: 'location', label: 'Location', auto: false, hint: 'Convenience & surroundings' },
+  { key: 'comfort', label: 'Comfort', auto: false, hint: 'Quality, amenities, experience' },
+  { key: 'flexibility', label: 'Flexibility', auto: false, hint: 'Cancellation, timing, changes' }
+]
+
+export const TRIP_TYPES = [
+  'Leisure',
+  'Family',
+  'Romantic',
+  'Adventure',
+  'Culture',
+  'Beach',
+  'Luxury',
+  'Backpacking',
+  'Workation',
+  'Business'
+]
+
+export const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'THB', 'JPY', 'AUD']
+
+export const DEFAULT_WEIGHTS = { price: 3, rating: 3, location: 2, comfort: 2, flexibility: 1 }
+
+export function nightsBetween(start?: string | null, end?: string | null): number | null {
+  if (!start || !end) return null
+  const a = Date.parse(start.slice(0, 10))
+  const b = Date.parse(end.slice(0, 10))
+  if (Number.isNaN(a) || Number.isNaN(b)) return null
+  return Math.max(0, Math.round((b - a) / 86_400_000))
+}
+
+export function travellerCount(trip: Trip): number {
+  return Math.max(1, (trip.adults || 0) + (trip.children || 0))
+}
+
+export function optionTotal(o: TripOption, trip: Trip): number | null {
+  if (o.price == null) return null
+  const people = travellerCount(trip)
+  const nights = Math.max(1, nightsBetween(o.startAt ?? trip.startDate, o.endAt ?? trip.endDate) ?? 1)
+  switch (o.priceUnit) {
+    case 'per_person':
+      return o.price * people
+    case 'per_night':
+      return o.price * nights
+    case 'per_person_per_night':
+      return o.price * people * nights
+    default:
+      return o.price
+  }
+}
+
+export interface ScoreResult {
+  criteria: Record<CriterionKey, number | null>
+  overall: number | null
+}
+
+/** Weighted 0–10 score per option, relative to the other options passed in. */
+export function scoreOptions(options: TripOption[], trip: Trip): Map<string, ScoreResult> {
+  const totals = new Map(options.map((o) => [o.id, optionTotal(o, trip)]))
+  const priced = [...totals.values()].filter((v): v is number => v != null && v > 0)
+  const minPrice = priced.length ? Math.min(...priced) : null
+  const result = new Map<string, ScoreResult>()
+
+  for (const o of options) {
+    const total = totals.get(o.id)
+    const criteria: Record<CriterionKey, number | null> = {
+      price: total != null && total > 0 && minPrice != null ? (minPrice / total) * 10 : null,
+      rating: o.rating != null ? Math.min(10, (o.rating / 5) * 10) : null,
+      location: o.scores.location ?? null,
+      comfort: o.scores.comfort ?? null,
+      flexibility: o.scores.flexibility ?? null
+    }
+    let sum = 0
+    let weight = 0
+    for (const c of CRITERIA) {
+      const v = criteria[c.key]
+      const w = trip.weights?.[c.key] ?? 0
+      if (v == null || w <= 0) continue
+      sum += v * w
+      weight += w
+    }
+    result.set(o.id, { criteria, overall: weight ? sum / weight : null })
+  }
+  return result
+}
+
+export function formatMoney(amount: number | null | undefined, currency = 'INR'): string {
+  if (amount == null || Number.isNaN(amount)) return '—'
+  try {
+    return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 0
+    }).format(amount)
+  } catch {
+    return `${currency} ${Math.round(amount).toLocaleString()}`
+  }
+}
+
+export function formatDateRange(start?: string | null, end?: string | null): string {
+  const fmt = (s: string, withYear: boolean): string =>
+    new Date(s.length <= 10 ? `${s}T00:00:00` : s).toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      ...(withYear ? { year: 'numeric' } : {})
+    })
+  if (start && end) return `${fmt(start, false)} – ${fmt(end, true)}`
+  if (start) return `From ${fmt(start, true)}`
+  return 'Dates flexible'
+}

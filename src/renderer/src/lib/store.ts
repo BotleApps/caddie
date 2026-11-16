@@ -1,0 +1,87 @@
+import { create } from 'zustand'
+import type { Item, OptionStatus, Trip, TripOption } from '@shared/types'
+
+interface TripState {
+  tripId: string | null
+  trip: Trip | null
+  items: Item[]
+  options: TripOption[]
+  loading: boolean
+  load: (tripId: string) => Promise<void>
+  refresh: () => Promise<void>
+  patchOptionLocal: (id: string, patch: Partial<TripOption>) => void
+}
+
+export const useTrip = create<TripState>((set, get) => ({
+  tripId: null,
+  trip: null,
+  items: [],
+  options: [],
+  loading: false,
+  async load(tripId) {
+    if (get().tripId !== tripId) set({ tripId, trip: null, items: [], options: [], loading: true })
+    await get().refresh()
+  },
+  async refresh() {
+    const tripId = get().tripId
+    if (!tripId) return
+    const [trip, items, options] = await Promise.all([
+      window.api.trips.get(tripId),
+      window.api.items.list(tripId),
+      window.api.options.list(tripId)
+    ])
+    if (get().tripId === tripId) set({ trip, items, options, loading: false })
+  },
+  patchOptionLocal(id, patch) {
+    set({ options: get().options.map((o) => (o.id === id ? { ...o, ...patch } : o)) })
+  }
+}))
+
+export interface OptionDraft {
+  itemId?: string
+  status?: OptionStatus
+  title?: string
+  url?: string
+}
+
+interface UiState {
+  chatOpen: boolean
+  pendingPrompt: string | null
+  /** Bumps whenever the UI hands a prompt to the assistant, so the send can be animated. */
+  askCue: { id: number; prompt: string } | null
+  editingOptionId: string | null
+  draft: OptionDraft | null
+  /** Open modal count; the native research view hides while any modal is open. */
+  modals: number
+  tripDialog: boolean
+  setTripDialog: (open: boolean) => void
+  setChatOpen: (open: boolean) => void
+  askAssistant: (prompt: string) => void
+  consumePrompt: () => string | null
+  editOption: (id: string | null) => void
+  newOption: (draft: OptionDraft | null) => void
+  modalOpened: () => void
+  modalClosed: () => void
+}
+
+export const useUi = create<UiState>((set, get) => ({
+  chatOpen: true,
+  pendingPrompt: null,
+  askCue: null,
+  editingOptionId: null,
+  draft: null,
+  modals: 0,
+  tripDialog: false,
+  setTripDialog: (tripDialog) => set({ tripDialog }),
+  setChatOpen: (chatOpen) => set({ chatOpen }),
+  askAssistant: (prompt) => set({ chatOpen: true, pendingPrompt: prompt, askCue: { id: Date.now(), prompt } }),
+  consumePrompt: () => {
+    const p = get().pendingPrompt
+    if (p) set({ pendingPrompt: null })
+    return p
+  },
+  editOption: (editingOptionId) => set({ editingOptionId, draft: null }),
+  newOption: (draft) => set({ draft, editingOptionId: null }),
+  modalOpened: () => set({ modals: get().modals + 1 }),
+  modalClosed: () => set({ modals: Math.max(0, get().modals - 1) })
+}))

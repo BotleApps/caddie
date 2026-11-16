@@ -1,0 +1,460 @@
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
+import {
+  CalendarDays,
+  CalendarRange,
+  ChevronRight,
+  Columns3,
+  FileDown,
+  Globe,
+  LayoutDashboard,
+  Loader2,
+  Map as MapIcon,
+  Maximize2,
+  Minimize2,
+  MapPin,
+  PanelRightClose,
+  Pencil,
+  Scale,
+  Sparkles,
+  Users,
+  Wallet
+} from 'lucide-react'
+import { formatDateRange, formatMoney, nightsBetween, optionTotal } from '@shared/domain'
+import type { Trip } from '@shared/types'
+import { TopBar } from '@/components/TopBar'
+import { TripDialog } from '@/components/TripDialog'
+import { ChatPanel } from '@/components/ChatPanel'
+import { OptionDialog } from '@/components/OptionDialog'
+import { Button, Tip } from '@/components/ui'
+import { useMode } from '@/lib/settings'
+import { useTrip, useUi } from '@/lib/store'
+import { cn } from '@/lib/utils'
+import OverviewPage from './OverviewPage'
+import TripHome from './TripHome'
+
+const CLASSIC_TABS = [
+  { to: '', label: 'Plan', icon: LayoutDashboard, end: true },
+  { to: 'board', label: 'Board', icon: Columns3 },
+  { to: 'compare', label: 'Compare', icon: Scale },
+  { to: 'itinerary', label: 'Itinerary', icon: CalendarRange },
+  { to: 'map', label: 'Map', icon: MapIcon },
+  { to: 'budget', label: 'Budget', icon: Wallet },
+  { to: 'browse', label: 'Browse', icon: Globe }
+]
+
+export function TripIndex() {
+  return useMode().mode === 'ai' ? <TripHome /> : <OverviewPage />
+}
+
+function useAgentBrowsing(): boolean {
+  const [active, setActive] = useState(false)
+  useEffect(() => window.api.browser.onState((s) => setActive(s.agentActive)), [])
+  return active
+}
+
+function useExportPdf(trip: Trip): { exporting: boolean; run: () => Promise<void> } {
+  const [exporting, setExporting] = useState(false)
+  return {
+    exporting,
+    run: async () => {
+      setExporting(true)
+      try {
+        await window.api.exportPdf(trip.id)
+      } finally {
+        setExporting(false)
+      }
+    }
+  }
+}
+
+export default function TripLayout() {
+  const { tripId } = useParams<{ tripId: string }>()
+  const { trip, load, refresh } = useTrip()
+  const { mode } = useMode()
+  const { tripDialog, setTripDialog } = useUi()
+
+  useEffect(() => {
+    if (!tripId) return
+    void load(tripId)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const off = window.api.onDataChanged((id) => {
+      if (id !== tripId) return
+      clearTimeout(timer)
+      timer = setTimeout(() => void refresh(), 60)
+    })
+    return () => {
+      off()
+      clearTimeout(timer)
+    }
+  }, [tripId, load, refresh])
+
+  if (!trip) {
+    return (
+      <div className="flex h-full flex-col">
+        <TopBar />
+        <div className="flex flex-1 items-center justify-center text-ink-400">Loading trip…</div>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      {mode === 'ai' ? <AiLayout trip={trip} /> : <ClassicLayout trip={trip} />}
+      <TripDialog
+        open={tripDialog}
+        onOpenChange={setTripDialog}
+        trip={trip}
+        onSubmit={async (input) => {
+          await window.api.trips.update(trip.id, input)
+        }}
+      />
+      <OptionDialog />
+    </>
+  )
+}
+
+type PanelView = 'split' | 'chat' | 'canvas'
+const LAYOUT_KEY = 'wayfinder.layout'
+const DEFAULT_CHAT_WIDTH = 440
+const MIN_CHAT = 320
+const MIN_CANVAS = 480
+
+function loadLayout(): { chatWidth: number; view: PanelView } {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? '{}') as { chatWidth?: number; view?: PanelView }
+    return {
+      chatWidth: Math.min(900, Math.max(MIN_CHAT, saved.chatWidth ?? DEFAULT_CHAT_WIDTH)),
+      view: saved.view === 'chat' || saved.view === 'canvas' ? saved.view : 'split'
+    }
+  } catch {
+    return { chatWidth: DEFAULT_CHAT_WIDTH, view: 'split' }
+  }
+}
+
+/** Chat on the left, a live trip canvas on the right. Drag the divider to resize; either side can take the whole window. */
+function AiLayout({ trip }: { trip: Trip }) {
+  const { items, options } = useTrip()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const agentBrowsing = useAgentBrowsing()
+  const pdf = useExportPdf(trip)
+  const setTripDialog = useUi((s) => s.setTripDialog)
+  const [layout, setLayout] = useState(loadLayout)
+  const [resizing, setResizing] = useState(false)
+  const rowRef = useRef<HTMLDivElement>(null)
+  const { chatWidth, view } = layout
+  const [notice, setNotice] = useState<{ text: string; back?: string } | null>(null)
+  const [flashTab, setFlashTab] = useState<string | null>(null)
+  const noticeTimer = useRef<number>(0)
+
+  // Changes the assistant makes to what you are looking at are announced, with a way back.
+  function announce(tab: string | null, text: string, back?: string): void {
+    window.clearTimeout(noticeTimer.current)
+    setNotice({ text, back })
+    setFlashTab(tab)
+    noticeTimer.current = window.setTimeout(() => {
+      setNotice(null)
+      setFlashTab(null)
+    }, 7000)
+  }
+  useEffect(() => () => window.clearTimeout(noticeTimer.current), [])
+  const [rowWidth, setRowWidth] = useState(0)
+  const shownChat = rowWidth ? Math.max(MIN_CHAT, Math.min(chatWidth, rowWidth - MIN_CANVAS)) : chatWidth
+
+  useEffect(() => {
+    const el = rowRef.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setRowWidth(e.contentRect.width))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  useEffect(() => localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout)), [layout])
+  const setView = (v: PanelView): void => setLayout((l) => ({ ...l, view: v }))
+  const setWidth = (w: number): void => setLayout((l) => ({ ...l, chatWidth: w }))
+
+  function startResize(e: ReactPointerEvent): void {
+    e.preventDefault()
+    const row = rowRef.current
+    if (!row) return
+    const left = row.getBoundingClientRect().left
+    const max = row.getBoundingClientRect().width - MIN_CANVAS
+    const { modalOpened, modalClosed } = useUi.getState()
+    setResizing(true)
+    modalOpened() // the native research view would swallow the drag, so hide it meanwhile
+    const move = (ev: PointerEvent): void => setWidth(Math.round(Math.min(Math.max(ev.clientX - left, MIN_CHAT), Math.max(MIN_CHAT, max))))
+    const up = (): void => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      setResizing(false)
+      modalClosed()
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+
+  const here = pathname.split('/')[3] ?? ''
+  const tabs = useMemo(() => {
+    const hasCompare = items.some((i) => options.filter((o) => o.itemId === i.id && o.status !== 'rejected').length > 1)
+    const hasDates = !!trip.startDate && !!trip.endDate
+    return [
+      { to: '', label: 'Trip', icon: LayoutDashboard, show: true, end: true },
+      { to: 'compare', label: 'Compare', icon: Scale, show: hasCompare },
+      { to: 'itinerary', label: 'Itinerary', icon: CalendarRange, show: hasDates },
+      { to: 'map', label: 'Map', icon: MapIcon, show: options.length > 0 },
+      { to: 'budget', label: 'Budget', icon: Wallet, show: options.some((o) => o.selected || o.status === 'booked') },
+      { to: 'browse', label: 'Browser', icon: Globe, show: true }
+    ].filter((t) => t.show || t.to === here)
+  }, [items, options, trip.startDate, trip.endDate, here])
+
+  // When the assistant starts researching, bring its browser into view, and say so.
+  useEffect(() => {
+    if (!agentBrowsing) return
+    const wasChat = view === 'chat'
+    if (wasChat) setView('split')
+    if (here !== 'browse') {
+      announce('Browser', 'The assistant opened the browser to research', here)
+      navigate('browse')
+    } else if (wasChat) announce(null, 'Showing the trip next to the chat')
+    // only on the false -> true transition
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agentBrowsing])
+
+  // An ask from the trip view must be able to reach the chat.
+  const askCue = useUi((s) => s.askCue)
+  useEffect(() => {
+    if (askCue && view === 'canvas') setView('split')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askCue])
+
+  const hasPackage = options.some((o) => o.selected || o.status === 'booked')
+  const rail = 'flex w-11 shrink-0 flex-col items-center gap-3 rounded-3xl border border-sand-200 bg-white py-3 shadow-card'
+
+  return (
+    <div className="flex h-full flex-col">
+      <TopBar>
+        <ChevronRight className="size-4 shrink-0 text-ink-300" />
+        <span className="min-w-0 truncate font-medium text-ink-800">{trip.name === 'New trip' ? 'New trip' : trip.name}</span>
+      </TopBar>
+      <div ref={rowRef} className="flex min-h-0 flex-1 pr-3 pb-3 pl-1">
+        {view === 'canvas' && (
+          <div className={cn(rail, 'mr-3')}>
+            <Tip content="Open the assistant">
+              <button aria-label="Open assistant" onClick={() => setView('split')} className="ai-orb relative flex size-8 items-center justify-center rounded-full">
+                <span className="absolute inset-[3px] rounded-full bg-white" />
+                <Sparkles className="relative size-3.5 text-ink-900" />
+              </button>
+            </Tip>
+          </div>
+        )}
+
+        {/* The chat stays mounted in every view so drafts, attachments and scroll position survive. */}
+        <div
+          className={cn('min-w-0', view === 'chat' ? 'flex-1' : 'shrink-0', view === 'canvas' && 'hidden')}
+          style={view === 'split' ? { width: shownChat } : undefined}
+        >
+          <ChatPanel trip={trip} variant="main" maximized={view === 'chat'} onToggleMax={() => setView(view === 'chat' ? 'split' : 'chat')} />
+        </div>
+
+        {view === 'split' && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize chat"
+            tabIndex={0}
+            onPointerDown={startResize}
+            onDoubleClick={() => setWidth(DEFAULT_CHAT_WIDTH)}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowLeft') setWidth(Math.max(MIN_CHAT, chatWidth - 24))
+              if (e.key === 'ArrowRight') setWidth(chatWidth + 24)
+            }}
+            className="group relative w-3 shrink-0 cursor-col-resize focus:outline-none"
+          >
+            <span className={cn('absolute inset-y-6 left-1/2 w-1 -translate-x-1/2 rounded-full transition', resizing ? 'bg-ocean-500' : 'bg-transparent group-hover:bg-sand-300 group-focus-visible:bg-ocean-500')} />
+          </div>
+        )}
+
+        <section className={cn('@container min-w-0 flex-col overflow-hidden rounded-3xl border border-sand-200 bg-white shadow-lift', view === 'chat' ? 'hidden' : 'flex flex-1')}>
+          <div className="flex shrink-0 items-center gap-1 border-b border-sand-200 px-3">
+            <nav className="no-scrollbar flex items-center overflow-x-auto">
+              {tabs.map(({ to, label, end }) => (
+                <NavLink
+                  key={label}
+                  to={to}
+                  end={end}
+                  className={({ isActive }) =>
+                    cn(
+                      'animate-pop-in -mb-px border-b-2 px-3.5 py-3 text-[13.5px] font-medium whitespace-nowrap transition',
+                      flashTab === label && 'animate-tab-flash rounded-t-lg',
+                      isActive || (label === 'Trip' && here === 'need') ? 'border-ink-900 text-ink-900' : 'border-transparent text-ink-500 hover:text-ink-900'
+                    )
+                  }
+                >
+                  {label}
+                </NavLink>
+              ))}
+            </nav>
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+              {notice && (
+                <div role="status" className="mr-1 flex animate-notice items-center gap-2 rounded-full bg-ink-900 py-1 pr-1 pl-3 text-xs font-medium text-white shadow-card">
+                  <Sparkles className="size-3.5 text-coral-500" />
+                  <span className="hidden @3xl:inline">{notice.text}</span>
+                  {notice.back != null && (
+                    <button onClick={() => { setNotice(null); setFlashTab(null); navigate(notice.back || '.') }} className="rounded-full bg-white/15 px-2.5 py-1 transition hover:bg-white/25">
+                      Go back
+                    </button>
+                  )}
+                  <button aria-label="Dismiss" onClick={() => setNotice(null)} className="rounded-full px-2 py-1 text-white/60 transition hover:text-white">
+                    ×
+                  </button>
+                </div>
+              )}
+              {agentBrowsing && here !== 'browse' && (
+                <Link to="browse" className="mr-1 flex items-center gap-2 rounded-full bg-ocean-50 px-3 py-1 text-xs font-medium text-ocean-700">
+                  <span className="size-2 animate-pulse rounded-full bg-ocean-500" /> Browsing live
+                </Link>
+              )}
+              <Tip content="Edit trip details">
+                <Button variant="ghost" size="icon" aria-label="Edit trip details" onClick={() => setTripDialog(true)}>
+                  <Pencil />
+                </Button>
+              </Tip>
+              {hasPackage && (
+                <Tip content="Export itinerary as PDF">
+                  <Button variant="ghost" size="icon" aria-label="Export PDF" disabled={pdf.exporting} onClick={() => void pdf.run()}>
+                    {pdf.exporting ? <Loader2 className="animate-spin" /> : <FileDown />}
+                  </Button>
+                </Tip>
+              )}
+              <Tip content={view === 'canvas' ? 'Restore split view' : 'Maximize trip view'}>
+                <Button variant="ghost" size="icon" aria-label={view === 'canvas' ? 'Restore trip view' : 'Maximize trip view'} onClick={() => setView(view === 'canvas' ? 'split' : 'canvas')}>
+                  {view === 'canvas' ? <Minimize2 /> : <Maximize2 />}
+                </Button>
+              </Tip>
+            </div>
+          </div>
+          <main className="min-h-0 flex-1 overflow-auto">
+            <div key={here} className="h-full animate-fade-in">
+              <Outlet />
+            </div>
+          </main>
+        </section>
+
+        {view === 'chat' && (
+          <div className={cn(rail, 'ml-3')}>
+            <Tip content="Show the trip">
+              <button aria-label="Show trip" onClick={() => setView('split')} className="flex size-8 items-center justify-center rounded-full bg-sand-100 text-ink-700 transition hover:bg-sand-200">
+                <LayoutDashboard className="size-4" />
+              </button>
+            </Tip>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** The conventional layout: every view as a tab, with the assistant as an optional side panel. */
+function ClassicLayout({ trip }: { trip: Trip }) {
+  const { options } = useTrip()
+  const { ai } = useMode()
+  const { chatOpen, setChatOpen, setTripDialog } = useUi()
+  const { pathname } = useLocation()
+  const agentBrowsing = useAgentBrowsing()
+  const pdf = useExportPdf(trip)
+
+  const packageTotal = useMemo(
+    () => options.filter((o) => o.selected || o.status === 'booked').reduce((sum, o) => sum + (optionTotal(o, trip) ?? 0), 0),
+    [trip, options]
+  )
+  const nights = nightsBetween(trip.startDate, trip.endDate)
+  const budgetPct = trip.budget ? Math.min(100, (packageTotal / trip.budget) * 100) : null
+
+  return (
+    <div className="flex h-full flex-col">
+      <TopBar
+        right={
+          <>
+            {agentBrowsing && !pathname.endsWith('/browse') && (
+              <Link to="browse">
+                <Button variant="outline" size="sm" className="border-ocean-200 text-ocean-700">
+                  <span className="size-2 animate-pulse rounded-full bg-ocean-500" /> Browsing live
+                </Button>
+              </Link>
+            )}
+            {ai && (
+              <Button variant={chatOpen ? 'subtle' : 'primary'} size="sm" onClick={() => setChatOpen(!chatOpen)}>
+                {chatOpen ? <PanelRightClose /> : <Sparkles />}
+                {chatOpen ? 'Hide assistant' : 'Assistant'}
+              </Button>
+            )}
+          </>
+        }
+      >
+        <ChevronRight className="size-4 shrink-0 text-ink-300" />
+        <span className="min-w-0 truncate font-medium text-ink-800">{trip.name}</span>
+        <nav className="ml-2 flex shrink-0 items-center gap-0.5 rounded-lg bg-sand-200/60 p-0.5">
+          {CLASSIC_TABS.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={label}
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                cn(
+                  'flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-medium transition',
+                  isActive ? 'bg-white text-ink-900 shadow-card' : 'text-ink-500 hover:text-ink-800'
+                )
+              }
+            >
+              <Icon className="size-3.5" />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      </TopBar>
+
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-y border-sand-200 bg-white px-8 py-3 text-sm text-ink-700">
+            <span className="flex items-center gap-1.5">
+              <MapPin className="size-4 text-ocean-600" />
+              {trip.destinations.join(' · ') || <span className="text-ink-400">Add a destination</span>}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <CalendarDays className="size-4 text-ocean-600" />
+              {formatDateRange(trip.startDate, trip.endDate)}
+              {nights != null && <span className="text-ink-400">· {nights} nights</span>}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Users className="size-4 text-ocean-600" />
+              {trip.adults + trip.children} traveller{trip.adults + trip.children === 1 ? '' : 's'}
+            </span>
+            <span className="flex items-center gap-2">
+              <Wallet className="size-4 text-ocean-600" />
+              <span className="font-semibold text-ink-900">{formatMoney(packageTotal, trip.currency)}</span>
+              {trip.budget != null && (
+                <>
+                  <span className="text-ink-400">of {formatMoney(trip.budget, trip.currency)}</span>
+                  <span className="h-1.5 w-20 overflow-hidden rounded-full bg-sand-200">
+                    <span className={cn('block h-full rounded-full', packageTotal > trip.budget ? 'bg-coral-500' : 'bg-ocean-500')} style={{ width: `${budgetPct}%` }} />
+                  </span>
+                </>
+              )}
+            </span>
+            <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setTripDialog(true)}>
+              <Pencil /> Edit trip
+            </Button>
+            <Button variant="outline" size="sm" disabled={pdf.exporting} onClick={() => void pdf.run()}>
+              {pdf.exporting ? <Loader2 className="animate-spin" /> : <FileDown />} Export PDF
+            </Button>
+          </div>
+          <main className="min-h-0 flex-1 overflow-auto">
+            <Outlet />
+          </main>
+        </div>
+        {ai && chatOpen && <ChatPanel trip={trip} variant="side" />}
+      </div>
+    </div>
+  )
+}
