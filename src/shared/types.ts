@@ -177,6 +177,20 @@ export interface ChatMessage {
   createdAt: string
 }
 
+/** Which messages to load: the latest `limit`, the `limit` before a message, or everything from a message on. */
+export interface ChatPageRequest {
+  limit?: number
+  before?: string
+  since?: string
+}
+
+export interface ChatPage {
+  /** Oldest first. */
+  messages: ChatMessage[]
+  /** True when older messages exist before the first one returned. */
+  hasMore: boolean
+}
+
 export type LlmProvider = 'anthropic' | 'openai'
 /** auto = AI-first when a model is configured, otherwise the classic form UI. */
 export type UiMode = 'auto' | 'ai' | 'classic'

@@ -37,7 +37,7 @@ const api: Api = {
     remove: (id) => invoke('options:remove', id)
   },
   chat: {
-    list: (tripId) => invoke('chat:list', tripId),
+    page: (tripId, request) => invoke('chat:page', tripId, request),
     send: (tripId, text, attachments) => invoke('chat:send', tripId, text, attachments),
     stop: (tripId) => invoke('chat:stop', tripId),
     clear: (tripId) => invoke('chat:clear', tripId),

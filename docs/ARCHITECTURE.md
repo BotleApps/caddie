@@ -135,7 +135,7 @@ Reads fill in defaults for missing fields in older rows, so new optional fields 
 
 ### 4.4 Routes and plan checks (`src/shared/route.ts`)
 
-- `route.ts` classifies transport needs (arrival, transfers between stops, departure) and detects plan problems. The Trip view surfaces these problems with a fix action.
+- `route.ts` classifies transport needs (arrival, transfers between stops, departure) and detects plan problems. A leg's ends come from its `from`/`to`, else from a title such as "Flight Bangalore → Greece"; a leg to or from the trip's destination as a whole counts as arrival or departure, and a leg without a date uses its options' dates. The Trip view surfaces these problems with a fix action.
 
 ### 4.5 Recommendations (`src/shared/recommend.ts`)
 
@@ -159,7 +159,7 @@ The renderer calls `window.api.<group>.<method>`. The preload forwards each call
 | `items:list`, `items:create`, `items:update`, `items:remove` | `db.ts` | Need CRUD |
 | `stops:create`, `stops:update`, `stops:remove` | `db.ts` | Stop CRUD |
 | `options:list`, `options:create`, `options:update`, `options:choose`, `options:remove` | `db.ts` | Option CRUD and package choice. `options:update` records the content fields a user changes on an AI-suggested option in `edited`; assistant updates do not |
-| `chat:list`, `chat:clear` | `db.ts` | Conversation history |
+| `chat:page`, `chat:clear` | `db.ts` | Conversation history. `chat:page` returns the latest 30 messages, the page before a message (`before`), or everything from a message on (`since`); the chat panel loads older pages as you scroll up |
 | `chat:send` | `runAssistant` | Starts an assistant turn for a trip |
 | `chat:stop` | `stopAssistant` | Aborts the running turn |
 | `settings:get`, `settings:set`, `settings:listModels` | `db.ts`, `llm.ts` | Configuration and model discovery |

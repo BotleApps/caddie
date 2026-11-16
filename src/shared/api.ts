@@ -3,7 +3,8 @@ import type {
   Bounds,
   BrowserState,
   ChatEvent,
-  ChatMessage,
+  ChatPage,
+  ChatPageRequest,
   Item,
   ItemInput,
   ModelInfo,
@@ -44,7 +45,7 @@ export interface Api {
     remove(id: string): Promise<void>
   }
   chat: {
-    list(tripId: string): Promise<ChatMessage[]>
+    page(tripId: string, request?: ChatPageRequest): Promise<ChatPage>
     send(tripId: string, text: string, attachments?: AttachmentInput[]): Promise<void>
     stop(tripId: string): Promise<void>
     clear(tripId: string): Promise<void>

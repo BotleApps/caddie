@@ -30,7 +30,7 @@ export function registerIpc(): void {
     'options:update': (id: string, patch: Parameters<typeof repo.updateOption>[1]) => repo.updateOption(id, patch, 'user'),
     'options:choose': repo.chooseOption,
     'options:remove': repo.removeOption,
-    'chat:list': repo.listMessages,
+    'chat:page': repo.pageMessages,
     'chat:clear': repo.clearMessages,
     'chat:stop': stopAssistant,
     'chat:send': (tripId: string, text: string, attachments: AttachmentInput[] = []) =>

@@ -3,6 +3,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { Loader2, LocateFixed, MapPinOff } from 'lucide-react'
 import { formatMoney, optionTotal } from '@shared/domain'
+import { chosenOption, legEnds } from '@shared/route'
 import type { ItemKind, TripOption } from '@shared/types'
 import { useTrip, useUi } from '@/lib/store'
 import { KindIcon, Rating } from '@/components/kind'
@@ -44,6 +45,15 @@ export default function MapPage() {
   const visible = useMemo(() => options.filter((o) => inScope(o, scope)), [options, scope])
   const placed = visible.filter((o) => o.lat != null && o.lng != null)
   const missing = visible.filter((o) => o.lat == null || o.lng == null)
+  const legs = useMemo(
+    () =>
+      items
+        .filter((i) => i.kind === 'transport')
+        .map((i) => ({ id: i.id, title: i.title, ...legEnds(i), chosen: !!chosenOption(options, i.id) }))
+        .filter((l) => l.from && l.to),
+    [items, options]
+  )
+  const [coords, setCoords] = useState<Record<string, { lat: number; lng: number } | null>>({})
 
   useEffect(() => {
     if (!mapEl.current || map.current) return
@@ -67,6 +77,23 @@ export default function MapPage() {
     if (!dest || placed.length) return
     void window.api.geo.lookup(dest).then((c) => c && map.current?.setView([c.lat, c.lng], 11))
   }, [trip?.destinations[0], placed.length === 0])
+
+  // Geocode transport endpoints; lookups are cached in the main process.
+  useEffect(() => {
+    const names = [...new Set(legs.flatMap((l) => [l.from, l.to]))].filter((n) => !(n in coords))
+    if (!names.length) return
+    let cancelled = false
+    void (async () => {
+      for (const n of names) {
+        const c = await window.api.geo.lookup(n)
+        if (cancelled) return
+        setCoords((prev) => ({ ...prev, [n]: c ? { lat: c.lat, lng: c.lng } : null }))
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [legs])
 
   // Geocode options that have a location but no coordinates (once per option per visit).
   useEffect(() => {
@@ -94,19 +121,25 @@ export default function MapPage() {
       marker.addTo(group)
       markers.current.set(o.id, marker)
     }
-    const route = placed
-      .filter((o) => (o.selected || o.status === 'booked') && o.startAt)
-      .sort((a, b) => a.startAt!.localeCompare(b.startAt!))
-    if (route.length > 1)
+    for (const l of legs) {
+      const a = coords[l.from]
+      const b = coords[l.to]
+      if (!a || !b) continue
       L.polyline(
-        route.map((o) => [o.lat!, o.lng!] as [number, number]),
-        { color: '#15222d', weight: 2, opacity: 0.45, dashArray: '6 6' }
-      ).addTo(group)
+        [
+          [a.lat, a.lng],
+          [b.lat, b.lng]
+        ],
+        { color: PIN_COLOR.transport, weight: l.chosen ? 3 : 2, opacity: l.chosen ? 0.9 : 0.5, dashArray: l.chosen ? undefined : '6 6' }
+      )
+        .bindTooltip(`${l.title}: ${l.from} → ${l.to}`)
+        .addTo(group)
+    }
     if (placed.length && fittedKey.current !== placedKey) {
       fittedKey.current = placedKey
       m.fitBounds(L.latLngBounds(placed.map((o) => [o.lat!, o.lng!])), { padding: [60, 60], maxZoom: 14 })
     }
-  }, [placedKey, activeId])
+  }, [placedKey, activeId, legs, coords])
 
   if (!trip) return null
   const active = options.find((o) => o.id === activeId)

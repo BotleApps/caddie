@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
 import { Link } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -11,6 +11,9 @@ import { ChoiceCard } from './ChoiceCard'
 import { cn } from '@/lib/utils'
 
 type Row = { kind: 'msg'; m: ChatMessage } | { kind: 'acts'; items: ChatMessage[]; id: string }
+
+/** Messages loaded when a conversation opens, and per "earlier messages" step. */
+const PAGE_SIZE = 30
 
 function toRows(messages: ChatMessage[]): Row[] {
   const rows: Row[] = []
@@ -82,22 +85,35 @@ export function ChatPanel({
   const [dragging, setDragging] = useState(false)
   const [pending, setPending] = useState<Pending | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const topRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const messagesRef = useRef<ChatMessage[]>([])
+  // The oldest message loaded so far; reloads fetch from here on, so newer messages join without dropping older pages.
+  const oldestRef = useRef<string | null>(null)
+  const restoreRef = useRef<{ height: number; top: number } | null>(null)
+  const loadingRef = useRef(false)
+  const firstScrollRef = useRef(true)
+  const [hasMore, setHasMore] = useState(false)
+  const [loadingOlder, setLoadingOlder] = useState(false)
   const pendingPrompt = useUi((s) => s.pendingPrompt)
   const consumePrompt = useUi((s) => s.consumePrompt)
   const main = variant === 'main'
 
   const reload = useCallback(
     () =>
-      window.api.chat.list(trip.id).then((list) => {
+      window.api.chat.page(trip.id, oldestRef.current ? { since: oldestRef.current } : { limit: PAGE_SIZE }).then(({ messages: list, hasMore: more }) => {
+        oldestRef.current = list[0]?.id ?? null
         messagesRef.current = list
         setMessages(list)
+        setHasMore(more)
       }),
     [trip.id]
   )
 
   useEffect(() => {
+    oldestRef.current = null
+    firstScrollRef.current = true
+    setHasMore(false)
     void reload()
     void window.api.settings.get().then((s) => setModel(s.llmModel))
     return window.api.chat.onEvent((e) => {
@@ -118,9 +134,60 @@ export function ChatPanel({
   const shownPending: Pending | null = pending ?? (pendingPrompt ? { text: pendingPrompt, base: userCount, attachments: [] } : null)
   const showPending = !!shownPending && userCount <= shownPending.base
 
+  // Follow new content, but not when older messages are added above it.
+  const tail = messages[messages.length - 1]
+  const tailKey = tail ? `${tail.id}:${tail.replies?.length ?? 0}` : ''
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
-  }, [messages, streaming, busy, showPending])
+    const el = scrollRef.current
+    if (!el) return
+    const first = firstScrollRef.current && messages.length > 0
+    if (first) firstScrollRef.current = false
+    el.scrollTo({ top: el.scrollHeight, behavior: first ? 'auto' : 'smooth' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tailKey, streaming, busy, showPending])
+
+  const loadOlder = useCallback(async () => {
+    const el = scrollRef.current
+    const oldest = oldestRef.current
+    // Not while the assistant is answering: the pending message is matched against the loaded ones.
+    if (!el || !oldest || loadingRef.current || busy) return
+    loadingRef.current = true
+    setLoadingOlder(true)
+    try {
+      const page = await window.api.chat.page(trip.id, { before: oldest, limit: PAGE_SIZE })
+      if (!page.messages.length) {
+        setHasMore(false)
+        return
+      }
+      restoreRef.current = { height: el.scrollHeight, top: el.scrollTop }
+      oldestRef.current = page.messages[0].id
+      messagesRef.current = [...page.messages, ...messagesRef.current]
+      setMessages(messagesRef.current)
+      setHasMore(page.hasMore)
+    } finally {
+      loadingRef.current = false
+      setLoadingOlder(false)
+    }
+  }, [trip.id, busy])
+
+  // Keep what the user was reading in place when older messages are inserted above it.
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    const r = restoreRef.current
+    if (!el || !r) return
+    restoreRef.current = null
+    el.scrollTop = r.top + (el.scrollHeight - r.height)
+  }, [messages])
+
+  // Scrolling near the top loads the next older page; re-armed after each page so a short list keeps filling.
+  useEffect(() => {
+    const target = topRef.current
+    const root = scrollRef.current
+    if (!target || !root || !hasMore) return
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && void loadOlder(), { root, rootMargin: '300px 0px 0px 0px' })
+    io.observe(target)
+    return () => io.disconnect()
+  }, [hasMore, loadOlder, messages.length])
 
   useEffect(() => {
     useUi.setState({ assistantBusy: busy })
@@ -243,6 +310,23 @@ export function ChatPanel({
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto">
         <div className={cn('space-y-4 px-5 pt-2 pb-4', maximized && 'mx-auto max-w-3xl')}>
+          {hasMore && (
+            <div ref={topRef} className="flex justify-center">
+              <button
+                onClick={() => void loadOlder()}
+                disabled={loadingOlder}
+                className="flex items-center gap-1.5 rounded-full bg-sand-100 px-3 py-1 text-xs font-medium text-ink-500 transition hover:bg-sand-200 hover:text-ink-800"
+              >
+                {loadingOlder ? (
+                  <>
+                    <Loader2 className="size-3 animate-spin" /> Loading earlier messages…
+                  </>
+                ) : (
+                  'Load earlier messages'
+                )}
+              </button>
+            </div>
+          )}
           {empty && (
             <div className="animate-rise pt-6">
               <Orb className="size-9" />

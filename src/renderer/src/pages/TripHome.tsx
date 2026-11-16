@@ -295,7 +295,7 @@ export default function TripHome() {
   const sectionFor = (v: Exclude<View, 'route'>): PackageSection => summary.sections.find((s) => s.kind === VIEW_KIND[v])!
   const addMissing = (kind: ItemKind, slot?: MissingSlot): void => setItemDialog({ kind, from: slot?.from, to: slot?.to, date: slot?.date, stopId: slot?.stopId ?? null })
   const stops = sortedStops(trip)
-  const legs = classifyTransport(trip, items)
+  const legs = classifyTransport(trip, items, options)
   const issues = planIssues(trip, items, options)
   const nights = nightsBetween(trip.startDate, trip.endDate)
   const ctx: Ctx = {

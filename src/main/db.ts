@@ -6,6 +6,8 @@ import { DEFAULT_WEIGHTS } from '../shared/domain'
 import type {
   Attachment,
   ChatMessage,
+  ChatPage,
+  ChatPageRequest,
   ChoiceRequest,
   Item,
   ItemInput,
@@ -366,24 +368,47 @@ export function removeOption(id: string): void {
 
 // ---------- chat ----------
 
-export function listMessages(tripId: string): ChatMessage[] {
-  return listMessagesFull(tripId).map((m) => ({
-    ...m,
-    attachments: m.attachments?.map(({ text: _text, ...a }) => a)
-  }))
-}
+const MESSAGE_COLUMNS = 'id, trip_id AS tripId, role, content, replies, choice, attachments, created_at AS createdAt'
+type MessageRow = Omit<ChatMessage, 'replies' | 'choice' | 'attachments'> & { replies: string | null; choice: string | null; attachments: string | null }
 
-/** Like listMessages but keeps extracted attachment text, for rebuilding the model's context. */
-export function listMessagesFull(tripId: string): (Omit<ChatMessage, 'attachments'> & { attachments?: StoredAttachment[] })[] {
-  const rows = db
-    .prepare('SELECT id, trip_id AS tripId, role, content, replies, choice, attachments, created_at AS createdAt FROM messages WHERE trip_id = ? ORDER BY created_at, rowid')
-    .all(tripId) as (Omit<ChatMessage, 'replies' | 'choice' | 'attachments'> & { replies: string | null; choice: string | null; attachments: string | null })[]
+function mapMessages(rows: MessageRow[]): (Omit<ChatMessage, 'attachments'> & { attachments?: StoredAttachment[] })[] {
   return rows.map(({ replies, choice, attachments, ...m }) => ({
     ...m,
     ...(replies ? { replies: JSON.parse(replies) as string[] } : {}),
     ...(choice ? { choice: JSON.parse(choice) as ChoiceRequest } : {}),
     ...(attachments ? { attachments: JSON.parse(attachments) as StoredAttachment[] } : {})
   }))
+}
+
+const withoutText = (m: ReturnType<typeof mapMessages>[number]): ChatMessage => ({ ...m, attachments: m.attachments?.map(({ text: _text, ...a }) => a) })
+
+export function listMessages(tripId: string): ChatMessage[] {
+  return listMessagesFull(tripId).map(withoutText)
+}
+
+/** A window of the conversation, oldest first, so a long history loads in pieces. */
+export function pageMessages(tripId: string, { limit = 30, before, since }: ChatPageRequest): ChatPage {
+  const rowidOf = (id?: string): number | undefined =>
+    id ? (db.prepare('SELECT rowid AS r FROM messages WHERE id = ? AND trip_id = ?').get(id, tripId) as { r: number } | undefined)?.r : undefined
+  const size = Math.max(1, Math.min(200, limit))
+  const from = rowidOf(since)
+  const cursor = rowidOf(before)
+  const rows = (
+    from != null
+      ? db.prepare(`SELECT rowid AS rid, ${MESSAGE_COLUMNS} FROM messages WHERE trip_id = ? AND rowid >= ? ORDER BY rowid`).all(tripId, from)
+      : db
+          .prepare(`SELECT rowid AS rid, ${MESSAGE_COLUMNS} FROM messages WHERE trip_id = ? ${cursor != null ? 'AND rowid < ?' : ''} ORDER BY rowid DESC LIMIT ?`)
+          .all(...(cursor != null ? [tripId, cursor, size] : [tripId, size]))
+          .reverse()
+  ) as (MessageRow & { rid: number })[]
+  const hasMore = rows.length > 0 && !!db.prepare('SELECT 1 FROM messages WHERE trip_id = ? AND rowid < ? LIMIT 1').get(tripId, rows[0].rid)
+  return { messages: mapMessages(rows.map(({ rid: _rid, ...m }) => m)).map(withoutText), hasMore }
+}
+
+/** Like listMessages but keeps extracted attachment text, for rebuilding the model's context. */
+export function listMessagesFull(tripId: string): (Omit<ChatMessage, 'attachments'> & { attachments?: StoredAttachment[] })[] {
+  const rows = db.prepare(`SELECT ${MESSAGE_COLUMNS} FROM messages WHERE trip_id = ? ORDER BY created_at, rowid`).all(tripId) as MessageRow[]
+  return mapMessages(rows)
 }
 
 export function addMessage(tripId: string, role: MessageRole, content: string, attachments?: StoredAttachment[]): ChatMessage {

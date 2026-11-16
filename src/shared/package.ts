@@ -105,7 +105,7 @@ export function summarizePackage(trip: Trip, items: Item[], options: TripOption[
   const travelLines = transport.map((i) => lineFor(i, options, itemDate(i, options, trip)))
   const missingTravel: MissingSlot[] = []
   if (stops.length) {
-    const legs = classifyTransport(trip, items)
+    const legs = classifyTransport(trip, items, options)
     const first = stops[0]
     const last = stops[stops.length - 1]
     if (!legs.arrival.length) missingTravel.push({ label: `Getting to ${first.name}`, to: first.name, date: first.startDate, ask: `Find ways to get to ${first.name}.` })

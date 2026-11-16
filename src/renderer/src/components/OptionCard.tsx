@@ -1,4 +1,4 @@
-import { Bot, MapPin, Star } from 'lucide-react'
+import { MapPin, Sparkles, Star } from 'lucide-react'
 import { formatMoney, optionTotal } from '@shared/domain'
 import type { Item, Trip, TripOption } from '@shared/types'
 import { KindIcon, Rating } from './kind'
@@ -75,8 +75,8 @@ export function OptionCard({
             </span>
           )}
           {option.source === 'ai' && (
-            <span className="ml-auto flex shrink-0 items-center gap-1 text-ocean-600">
-              <Bot className="size-3" /> AI{option.edited.length > 0 && ' · edited'}
+            <span className="ml-auto flex shrink-0 items-center gap-1 text-ink-400">
+              <Sparkles className="size-3" /> AI{option.edited.length > 0 && ' · edited'}
             </span>
           )}
         </div>

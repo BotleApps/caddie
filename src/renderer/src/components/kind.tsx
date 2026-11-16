@@ -1,4 +1,4 @@
-import { BedDouble, Bot, Compass, Pencil, Plane, Star, User } from 'lucide-react'
+import { BedDouble, Compass, Pencil, Plane, Sparkles, Star, User } from 'lucide-react'
 import type { ItemKind, TripOption } from '@shared/types'
 import { cn } from '@/lib/utils'
 
@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 export function SourceBadge({ option, compact, className }: { option: Pick<TripOption, 'source' | 'edited'>; compact?: boolean; className?: string }) {
   const ai = option.source === 'ai'
   const edited = ai && option.edited.length > 0
-  const Icon = ai ? Bot : User
+  const Icon = ai ? Sparkles : User
   const label = compact ? (ai ? (edited ? 'AI · edited' : 'AI') : 'You') : ai ? 'Suggested by AI' : 'Added by you'
   return (
     <span

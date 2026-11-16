@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Bot, ExternalLink, Globe, Loader2, Lock, Plus, RotateCw, Sparkles, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ExternalLink, Globe, Loader2, Lock, Plus, RotateCw, Sparkles, X } from 'lucide-react'
 import type { BrowserState } from '@shared/types'
 import { useTrip, useUi } from '@/lib/store'
 import { useMode } from '@/lib/settings'
@@ -135,7 +135,7 @@ export default function BrowsePage() {
 
       {state?.agentActive && (
         <div className="flex shrink-0 items-center gap-2 bg-ocean-600 px-4 py-1.5 text-xs font-medium text-white">
-          <Bot className="size-3.5" />
+          <Sparkles className="size-3.5" />
           The assistant is browsing. Watch along and avoid clicking in the page; it will ask you if it needs you to log in.
           <span className="ml-auto flex gap-1">
             {[0, 1, 2].map((i) => (

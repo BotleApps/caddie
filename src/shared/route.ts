@@ -32,7 +32,7 @@ export interface Legs {
 }
 
 /** Sorts transport needs into arrival, transfers between stops, departure and everything else. */
-export function classifyTransport(trip: Pick<Trip, 'stops'>, items: Item[]): Legs {
+export function classifyTransport(trip: Pick<Trip, 'stops'> & Partial<Pick<Trip, 'destinations'>>, items: Item[], options: TripOption[] = []): Legs {
   const stops = sortedStops(trip)
   const legs: Legs = {
     arrival: [],
@@ -41,26 +41,54 @@ export function classifyTransport(trip: Pick<Trip, 'stops'>, items: Item[]): Leg
     other: []
   }
   const last = stops.length - 1
+  const isDestination = (place: string): boolean => (trip.destinations ?? []).some((d) => samePlace(place, d))
   for (const t of items.filter((i) => i.kind === 'transport')) {
     if (!stops.length) {
       legs.other.push(t)
       continue
     }
-    const to = stops.findIndex((s) => t.to && samePlace(t.to, s.name))
-    const from = stops.findIndex((s) => t.from && samePlace(t.from, s.name))
+    const ends = legEnds(t)
+    let to = stops.findIndex((s) => ends.to && samePlace(ends.to, s.name))
+    let from = stops.findIndex((s) => ends.from && samePlace(ends.from, s.name))
+    // A leg to or from the trip's destination as a whole (e.g. "Greece") reaches the first stop or leaves the last.
+    if (to === -1 && from === -1) {
+      if (ends.to && isDestination(ends.to)) to = 0
+      else if (ends.from && isDestination(ends.from)) from = last
+    }
     if (from >= 0 && to === from + 1) legs.between[from].items.push(t)
     else if (to === 0 && from === -1) legs.arrival.push(t)
     else if (from === last && to === -1) legs.departure.push(t)
-    else if (t.startDate) {
-      const day = t.startDate
-      const boundary = stops.findIndex((s, i) => i < last && s.endDate === day)
-      if (boundary >= 0) legs.between[boundary].items.push(t)
-      else if (stops[0].startDate && day <= stops[0].startDate) legs.arrival.push(t)
-      else if (stops[last].endDate && day >= stops[last].endDate) legs.departure.push(t)
-      else legs.other.push(t)
-    } else legs.other.push(t)
+    else {
+      const day = legDay(t, options)
+      if (!day) legs.other.push(t)
+      else {
+        const boundary = stops.findIndex((s, i) => i < last && s.endDate === day)
+        if (boundary >= 0) legs.between[boundary].items.push(t)
+        else if (stops[0].startDate && day <= stops[0].startDate) legs.arrival.push(t)
+        else if (stops[last].endDate && day >= stops[last].endDate) legs.departure.push(t)
+        else legs.other.push(t)
+      }
+    }
   }
   return legs
+}
+
+const LEG_PREFIX = /^(?:flights?|trains?|buses|bus|ferry|cab|taxi|car|transfers?|drive|travel)\s+(?:from\s+)?/i
+
+/** Where a leg starts and ends: its own fields, else read from a title like "Flight Bangalore → Greece". */
+export function legEnds(item: Item): { from: string; to: string } {
+  if (item.from || item.to) return { from: item.from, to: item.to }
+  const m = item.title.replace(LEG_PREFIX, '').match(/^(.+?)\s*(?:→|->|=>|\sto\s)\s*(.+)$/iu)
+  return m ? { from: m[1].trim(), to: m[2].trim() } : { from: '', to: '' }
+}
+
+/** The day a leg happens: its own date, else the chosen option's, else the earliest option's. */
+function legDay(item: Item, options: TripOption[]): string | null {
+  if (item.startDate) return item.startDate
+  const mine = options.filter((o) => o.itemId === item.id && o.startAt && o.status !== 'rejected')
+  const pick = mine.find((o) => o.selected || o.status === 'booked')
+  const days = mine.map((o) => o.startAt!.slice(0, 10)).sort()
+  return pick?.startAt?.slice(0, 10) ?? days[0] ?? null
 }
 
 export interface PlanIssue {
@@ -136,7 +164,7 @@ export function planIssues(trip: Trip, items: Item[], options: TripOption[]): Pl
     }
   })
 
-  const legs = classifyTransport(trip, items)
+  const legs = classifyTransport(trip, items, options)
   for (const leg of legs.between) {
     if (!leg.items.length)
       issues.push({ id: `transfer-${leg.to.id}`, level: 'warn', text: `No transfer planned from ${leg.from.name} to ${leg.to.name}`, ask: `Plan the transfer from ${leg.from.name} to ${leg.to.name}.` })
