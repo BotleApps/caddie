@@ -125,6 +125,8 @@ const READ_SCRIPT = (offset: number, max: number, links: boolean): string => `((
   const clean = (s) => (s || '').replace(/[ \\t]+/g, ' ').replace(/\\n\\s*\\n\\s*\\n+/g, '\\n\\n').trim();
   const text = clean(document.body ? document.body.innerText : '');
   const out = { url: location.href, title: document.title, image: document.querySelector('meta[property="og:image"]')?.content || undefined, totalChars: text.length, offset: ${offset}, text: text.slice(${offset}, ${offset + max}) };
+  const pics = [...document.images].filter(i => i.src.startsWith('http') && Math.max(i.naturalWidth, i.width) >= 300).map(i => i.src);
+  out.images = [...new Set([out.image, ...pics].filter(Boolean))].slice(0, 12);
   if (${links}) {
     const seen = new Set();
     out.links = [...document.querySelectorAll('a[href]')]

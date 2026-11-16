@@ -10,11 +10,13 @@ import { Badge, Button, Dialog, Field, Input, MarkPill, Segmented, Select, Slide
 import { Rating, SourceBadge } from './kind'
 import { BookButton } from './RichCards'
 import { BookingControl } from './BookingControl'
+import { cn } from '@/lib/utils'
 
-type Form = Omit<OptionInput, 'pros' | 'cons' | 'details'> & {
+type Form = Omit<OptionInput, 'pros' | 'cons' | 'details' | 'imageUrl' | 'imageUrls'> & {
   pros: string
   cons: string
   details: [string, string][]
+  imageUrls: string
 }
 
 const toLines = (v?: string[]): string => (v ?? []).join('\n')
@@ -37,7 +39,7 @@ function toForm(o: Partial<TripOption>): Form {
     currency: o.currency,
     priceUnit: o.priceUnit ?? 'total',
     mode: o.mode ?? null,
-    imageUrl: o.imageUrl ?? '',
+    imageUrls: toLines(o.imageUrls),
     rating: o.rating ?? null,
     reviewCount: o.reviewCount ?? null,
     location: o.location ?? '',
@@ -64,7 +66,7 @@ const FIELD_LABELS: Record<string, string> = {
   reviewCount: 'reviews',
   location: 'location',
   mode: 'mode',
-  imageUrl: 'photo',
+  imageUrls: 'photos',
   startAt: 'start',
   endAt: 'end',
   pros: 'pros',
@@ -95,6 +97,30 @@ function Row({ label, mark, className, children }: { label: string; mark?: 'edit
   )
 }
 
+/** Photo strip: a large picture plus thumbnails; broken images are skipped. */
+function Gallery({ photos, title }: { photos: string[]; title: string }) {
+  const [active, setActive] = useState(0)
+  const [broken, setBroken] = useState<string[]>([])
+  const shown = photos.filter((p) => !broken.includes(p))
+  if (!shown.length) return null
+  const current = shown[Math.min(active, shown.length - 1)]
+  const fail = (p: string) => setBroken((b) => [...b, p])
+  return (
+    <div className="space-y-2">
+      <img src={current} alt={title} referrerPolicy="no-referrer" className="h-40 w-full rounded-xl object-cover" onError={() => fail(current)} />
+      {shown.length > 1 && (
+        <div className="flex gap-1.5 overflow-x-auto">
+          {shown.map((p, i) => (
+            <button key={p} type="button" onClick={() => setActive(i)} className={cn('h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2', i === active ? 'border-ocean-500' : 'border-transparent opacity-70 hover:opacity-100')}>
+              <img src={p} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" onError={() => fail(p)} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** Read-only view: the few facts that matter, with the rest behind "more". */
 function DetailView({ option: o, item, trip, more, onToggleMore }: { option: TripOption; item?: Item; trip: Trip; more: boolean; onToggleMore: () => void }) {
   const total = optionTotal(o, trip)
@@ -105,7 +131,7 @@ function DetailView({ option: o, item, trip, more, onToggleMore }: { option: Tri
   const scores = (['location', 'comfort', 'flexibility'] as const).filter((k) => o.scores[k] != null)
   const details = Object.entries(o.details)
   const changed = o.edited.map((k) => FIELD_LABELS[k] ?? k)
-  const hasMore = !!(o.url || o.pros.length || o.cons.length || scores.length || details.length || o.notes || o.imageUrl)
+  const hasMore = !!(o.url || o.pros.length || o.cons.length || scores.length || details.length || o.notes || o.imageUrls.length)
 
   return (
     <div className="space-y-5">
@@ -271,7 +297,7 @@ function DetailView({ option: o, item, trip, more, onToggleMore }: { option: Tri
             </Row>
           )}
 
-          {o.imageUrl && <img src={o.imageUrl} alt="" referrerPolicy="no-referrer" className="h-40 w-full rounded-xl object-cover" onError={(e) => (e.currentTarget.style.display = 'none')} />}
+          <Gallery photos={o.imageUrls} title={o.title} />
 
           <p className="text-xs text-ink-400">
             {o.source === 'ai' ? 'Suggested by AI' : 'Added by you'} on {new Date(o.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -320,6 +346,7 @@ export function OptionDialog() {
     title: form.title?.trim() || 'Untitled option',
     pros: fromLines(form.pros),
     cons: fromLines(form.cons),
+    imageUrls: fromLines(form.imageUrls),
     details: Object.fromEntries(form.details.filter(([k]) => k.trim()))
   })
 
@@ -587,8 +614,8 @@ export function OptionDialog() {
           </div>
         </div>
 
-        <Field label="Photo URL" mark={mark('imageUrl')} className="col-span-6" hint="A picture for the card (https link)">
-          <Input value={form.imageUrl ?? ''} onChange={(e) => set('imageUrl', e.target.value)} placeholder="https://…" />
+        <Field label="Photos" mark={mark('imageUrls')} className="col-span-6" hint="Up to 6 photo links, one per line; the first is the cover">
+          <Textarea value={form.imageUrls} onChange={(e) => set('imageUrls', e.target.value)} placeholder="https://…" />
         </Field>
 
         <Field label="Notes" mark={mark('notes')} className="col-span-6">

@@ -89,7 +89,9 @@ export interface TripOption {
   lng: number | null
   /** How a transport option travels. */
   mode: TransportMode | null
-  /** A representative photo (https URL), e.g. the page's og:image. */
+  /** Up to six photo links; the first is the card cover. */
+  imageUrls: string[]
+  /** The cover photo: the first of imageUrls. */
   imageUrl: string
   startAt: string | null
   endAt: string | null

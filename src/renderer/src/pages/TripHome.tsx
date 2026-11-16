@@ -352,7 +352,8 @@ export default function TripHome() {
   const stopItems = (id: string): Item[] => items.filter((i) => i.stopId === id)
   const loose = items.filter((i) => i.kind !== 'transport' && (!i.stopId || !stops.some((s) => s.id === i.stopId)))
   const looseLegs = stops.length ? legs.other : items.filter((i) => i.kind === 'transport')
-  const shownIssues = allChecks ? issues : issues.slice(0, 3)
+  const ranked = [...issues].sort((a, b) => Number(b.level === 'warn') - Number(a.level === 'warn'))
+  const shownIssues = allChecks ? ranked : ranked.slice(0, 2)
   const hasPackage = items.length > 0 || stops.length > 0
 
   return (
@@ -398,9 +399,9 @@ export default function TripHome() {
               </li>
             ))}
           </ul>
-          {issues.length > 3 && (
+          {issues.length > 2 && (
             <button onClick={() => setAllChecks(!allChecks)} className="mt-2 text-xs font-medium text-ink-500 hover:text-ink-900">
-              {allChecks ? 'Show fewer' : `Show ${issues.length - 3} more`}
+              {allChecks ? 'Show fewer' : `Show ${issues.length - 2} more`}
             </button>
           )}
         </div>

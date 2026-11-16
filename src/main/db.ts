@@ -74,7 +74,18 @@ const ITEM_DEFAULTS: Partial<Item> = { stopId: null, startDate: null, endDate: n
 const OPTION_DEFAULTS: Partial<TripOption> = { mode: null, imageUrl: '', lat: null, lng: null, recommendRank: null, recommendReason: '', edited: [], prepare: '', cancellable: null, cancelBy: null }
 const normTrip = (t: Trip): Trip => ({ ...t, origin: t.origin ?? '', stops: t.stops ?? [], dayNotes: t.dayNotes ?? {}, budgetPlan: t.budgetPlan ?? null })
 const normItem = (i: Item): Item => ({ ...ITEM_DEFAULTS, ...i })
-const normOption = (o: TripOption): TripOption => ({ ...OPTION_DEFAULTS, ...o })
+const PHOTO_LIMIT = 6
+/** Keeps up to six photo links, unique; the first is the cover. */
+function photoFields(urls: unknown): Pick<TripOption, 'imageUrls' | 'imageUrl'> {
+  const items = Array.isArray(urls) ? urls : [urls]
+  const list = [...new Set(items.filter((u): u is string => typeof u === 'string' && /^https?:\/\//.test(u)))].slice(0, PHOTO_LIMIT)
+  return { imageUrls: list, imageUrl: list[0] ?? '' }
+}
+// Rows saved before the photo gallery only have imageUrl.
+const normOption = (o: TripOption): TripOption => {
+  const row = { ...OPTION_DEFAULTS, ...o }
+  return { ...row, ...photoFields(row.imageUrls?.length ? row.imageUrls : row.imageUrl) }
+}
 
 const now = (): string => new Date().toISOString()
 
@@ -272,7 +283,6 @@ export function createOption(input: OptionInput): TripOption {
     lat: null,
     lng: null,
     mode: null,
-    imageUrl: '',
     startAt: null,
     endAt: null,
     pros: [],
@@ -290,6 +300,7 @@ export function createOption(input: OptionInput): TripOption {
     cancellable: null,
     cancelBy: null,
     ...input,
+    ...photoFields(input.imageUrls ?? input.imageUrl),
     id: randomUUID(),
     tripId: item.tripId,
     createdAt: ts,
@@ -311,7 +322,7 @@ function writeOption(o: TripOption): void {
 }
 
 /** Content fields whose user changes are tracked; status, package pick and AI ranking are not. */
-const TRACKED_FIELDS = ['title', 'provider', 'url', 'price', 'currency', 'priceUnit', 'rating', 'reviewCount', 'location', 'mode', 'imageUrl', 'startAt', 'endAt', 'pros', 'cons', 'notes', 'details', 'scores', 'prepare'] as const
+const TRACKED_FIELDS = ['title', 'provider', 'url', 'price', 'currency', 'priceUnit', 'rating', 'reviewCount', 'location', 'mode', 'imageUrls', 'startAt', 'endAt', 'pros', 'cons', 'notes', 'details', 'scores', 'prepare'] as const
 
 /** `by` tells who is changing it: the user (through the UI) or the assistant. */
 export function updateOption(id: string, patch: Partial<OptionInput>, by: 'user' | 'ai' = 'ai'): TripOption {
@@ -329,6 +340,7 @@ export function updateOption(id: string, patch: Partial<OptionInput>, by: 'user'
     tripId: current.tripId,
     updatedAt: now()
   }
+  if (patch.imageUrls !== undefined || patch.imageUrl !== undefined) Object.assign(next, photoFields(patch.imageUrls ?? [patch.imageUrl ?? '', ...current.imageUrls]))
   // A new location makes the old coordinates wrong; they are looked up again unless supplied.
   if (patch.location !== undefined && patch.location !== current.location && patch.lat === undefined && patch.lng === undefined) {
     next.lat = null

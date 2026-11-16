@@ -1,12 +1,9 @@
 import { useState } from 'react'
-import { ArrowRight, BedDouble, CalendarClock, CalendarPlus, ListChecks, LogIn, LogOut, Plus, Sparkles } from 'lucide-react'
+import { ArrowRight, BedDouble, CalendarClock, CalendarPlus, LogIn, LogOut, Plus, Sparkles } from 'lucide-react'
 import { formatMoney, optionTotal } from '@shared/domain'
-import { buildItinerary, formatDay, packageOptions, type DayPlan } from '@shared/itinerary'
-import { clashFor } from '@shared/overlap'
+import { buildItinerary, formatDay, packageOptions } from '@shared/itinerary'
 import { MEAL_SLOTS, mealOf, mealTiming } from '@shared/meals'
-import type { TripOption } from '@shared/types'
 import { useTrip, useUi } from '@/lib/store'
-import { toast } from '@/lib/toast'
 import { useMode } from '@/lib/settings'
 import { KindIcon } from '@/components/kind'
 import { ActivityRow } from '@/components/ActivityRow'
@@ -20,38 +17,12 @@ export default function ItineraryPage() {
   const { editOption, askAssistant } = useUi()
   const { ai } = useMode()
   const [scope, setScope] = useState<'package' | 'shortlist'>('package')
-  const [bookNote, setBookNote] = useState<Record<string, string>>({})
   const [adding, setAdding] = useState<string | null>(null)
   const [preset, setPreset] = useState<ActivityPreset | null>(null)
   if (!trip) return null
 
   const included = packageOptions(options, scope === 'shortlist')
   const { days, unscheduled } = buildItinerary(trip, items, included)
-
-  /** Books the day's chosen activities in order, skipping any that overlap one already booked. */
-  function bookDay(day: DayPlan): void {
-    let pool: TripOption[] = options
-    const booked: string[] = []
-    const skipped: string[] = []
-    for (const e of day.events) {
-      if (e.kind !== 'event' || !e.option.selected || e.option.status === 'booked') continue
-      const clash = clashFor(e.option, pool, items)
-      if (clash) {
-        skipped.push(`${e.option.title} (overlaps ${clash.title})`)
-        continue
-      }
-      pool = pool.map((o): TripOption => (o.id === e.option.id ? { ...o, status: 'booked' } : o))
-      booked.push(e.option.id)
-    }
-    booked.forEach((id) => void window.api.options.update(id, { status: 'booked' }))
-    if (booked.length) toast.success(`Booked ${booked.length} option${booked.length === 1 ? '' : 's'}`)
-    const parts = [`Booked ${booked.length}`]
-    if (skipped.length) parts.push(`skipped ${skipped.length}: ${skipped.join('; ')}`)
-    setBookNote((n) => ({ ...n, [day.date]: parts.join(', ') }))
-  }
-
-  const pendingOf = (day: DayPlan): number =>
-    day.events.filter((e) => e.kind === 'event' && e.option.selected && e.option.status !== 'booked').length
 
   function schedule(optionId: string, date: string): void {
     const o = options.find((x) => x.id === optionId)
@@ -126,16 +97,6 @@ export default function ItineraryPage() {
                   )}
                   {day.stop && !day.movingFrom && day.index === 0 && (
                     <p className="mb-2 text-xs text-ink-400">Arrive in {day.stop.name}</p>
-                  )}
-                  {(pendingOf(day) > 0 || bookNote[day.date]) && (
-                    <div className="mb-1 flex items-center justify-end gap-3">
-                      {bookNote[day.date] && <span className="text-xs text-ink-500">{bookNote[day.date]}</span>}
-                      {pendingOf(day) > 0 && (
-                        <Button variant="outline" size="sm" onClick={() => bookDay(day)}>
-                          <ListChecks /> Book all ({pendingOf(day)})
-                        </Button>
-                      )}
-                    </div>
                   )}
                   <div className="mb-2 flex items-center justify-end gap-2">
                     <Button
