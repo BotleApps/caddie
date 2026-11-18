@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { ArrowRight, BedDouble, CalendarClock, CalendarPlus, LogIn, LogOut, Plus, Sparkles } from 'lucide-react'
 import { formatMoney, optionTotal } from '@shared/domain'
-import { buildItinerary, formatDay, packageOptions } from '@shared/itinerary'
-import { MEAL_SLOTS, mealOf, mealTiming } from '@shared/meals'
+import { buildItinerary, formatDay, packageOptions, type DayEvent, type DayPlan } from '@shared/itinerary'
+import { MEAL_SLOTS, mealOf, mealTiming, type MealKind } from '@shared/meals'
 import { useTrip, useUi } from '@/lib/store'
 import { useMode } from '@/lib/settings'
 import { KindIcon } from '@/components/kind'
@@ -11,6 +11,17 @@ import { DayNotes } from '@/components/DayNotes'
 import { AddActivity, type ActivityPreset } from '@/components/AddActivity'
 import { Button, Card, Segmented, Select } from '@/components/ui'
 import { cn } from '@/lib/utils'
+
+const CORE_MEALS = MEAL_SLOTS.filter((m) => m.kind === 'breakfast' || m.kind === 'lunch' || m.kind === 'dinner')
+
+const mealHit = (day: DayPlan, kind: MealKind): DayEvent | undefined =>
+  day.events.find((e) => e.kind === 'event' && mealOf(e.option.title) === kind)
+
+/** Timeline events, leaving out the core meals that the meal row already shows. */
+const timelineOf = (day: DayPlan): DayEvent[] => {
+  const meals = CORE_MEALS.map((m) => mealHit(day, m.kind)).filter((e): e is DayEvent => !!e)
+  return day.events.filter((e) => !meals.includes(e))
+}
 
 export default function ItineraryPage() {
   const { trip, items, options } = useTrip()
@@ -119,9 +130,9 @@ export default function ItineraryPage() {
                       <Sparkles /> Suggest with AI
                     </Button>
                   </div>
-                  <div className="mb-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
-                    {MEAL_SLOTS.map(({ kind, label, at }) => {
-                      const hit = day.events.find((e) => e.kind === 'event' && mealOf(e.option.title) === kind)
+                  <div className="mb-3 grid grid-cols-3 gap-1.5">
+                    {CORE_MEALS.map(({ kind, label, at }) => {
+                      const hit = mealHit(day, kind)
                       if (!hit)
                         return (
                           <button
@@ -131,32 +142,35 @@ export default function ItineraryPage() {
                               setPreset({ title: label, start: at[0], end: at[1] })
                               setAdding(day.date)
                             }}
-                            className="rounded-xl border border-dashed border-coral-500/50 px-2.5 py-2 text-left text-xs text-coral-600 transition hover:bg-coral-50"
+                            className="rounded-xl border border-dashed border-coral-500/50 px-3 py-2 text-left text-xs text-coral-600 transition hover:bg-coral-50"
                           >
-                            No {label.toLowerCase()} · add
+                            Add {label.toLowerCase()}
                           </button>
                         )
                       const note = mealTiming(kind, hit.time)
                       return (
-                        <div
+                        <button
                           key={kind}
-                          className={cn('rounded-xl px-2.5 py-2 text-xs ring-1', note ? 'bg-sun-50 ring-sun-100' : 'bg-ocean-50/60 ring-ocean-100')}
+                          type="button"
+                          onClick={() => editOption(hit.option.id)}
+                          className={cn('min-w-0 rounded-xl px-3 py-2 text-left text-xs ring-1 transition hover:brightness-95', note ? 'bg-sun-50 ring-sun-100' : 'bg-ocean-50/60 ring-ocean-100')}
                         >
-                          <p className="font-semibold text-ink-900">
+                          <p className="flex items-baseline gap-1.5 text-[11px] font-semibold tracking-wider text-ink-500 uppercase">
                             {label}
-                            {hit.time && <span className="ml-1 font-normal text-ink-500 tabular-nums">{hit.time}</span>}
+                            {hit.time && <span className="font-normal tracking-normal text-ink-400 tabular-nums normal-case">{hit.time}</span>}
                           </p>
-                          <p className={cn('truncate', note ? 'font-semibold text-sun-600' : 'text-ink-500')}>{note ?? hit.option.title}</p>
-                        </div>
+                          <p className="truncate font-medium text-ink-900">{hit.option.title}</p>
+                          {note && <p className="font-semibold text-sun-600">{note}</p>}
+                        </button>
                       )
                     })}
                   </div>
                   {adding === day.date && (
                     <AddActivity key={`${day.date}-${preset?.title ?? 'new'}`} trip={trip} day={day} preset={preset ?? undefined} onDone={() => setAdding(null)} />
                   )}
-                  {day.events.length > 0 && (
+                  {timelineOf(day).length > 0 && (
                     <ul className="mb-3 space-y-1.5">
-                      {day.events.map((e) => (
+                      {timelineOf(day).map((e) => (
                         <li key={`${e.option.id}-${e.kind}`}>
                           {e.kind === 'event' ? (
                             <ActivityRow event={e} date={day.date} trip={trip} />

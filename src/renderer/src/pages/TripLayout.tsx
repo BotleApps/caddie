@@ -120,7 +120,7 @@ export default function TripLayout() {
 
 type PanelView = 'split' | 'chat' | 'canvas'
 type ChatSide = 'left' | 'right'
-type Layout = { chatWidth: number; view: PanelView; side: ChatSide }
+type Layout = { chatWidth: number; view: PanelView; side: ChatSide; sized: boolean }
 const LAYOUT_KEY = 'wayfinder.layout'
 const DEFAULT_CHAT_WIDTH = 440
 const MIN_CHAT = 320
@@ -128,14 +128,15 @@ const MIN_CANVAS = 480
 
 function loadLayout(): Layout {
   try {
-    const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? '{}') as { chatWidth?: number; view?: PanelView; side?: ChatSide }
+    const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? '{}') as { chatWidth?: number; view?: PanelView; side?: ChatSide; sized?: boolean }
     return {
       chatWidth: Math.min(900, Math.max(MIN_CHAT, saved.chatWidth ?? DEFAULT_CHAT_WIDTH)),
       view: saved.view === 'chat' || saved.view === 'canvas' ? saved.view : 'split',
-      side: saved.side === 'right' ? 'right' : 'left'
+      side: saved.side === 'right' ? 'right' : 'left',
+      sized: saved.sized === true
     }
   } catch {
-    return { chatWidth: DEFAULT_CHAT_WIDTH, view: 'split', side: 'left' }
+    return { chatWidth: DEFAULT_CHAT_WIDTH, view: 'split', side: 'left', sized: false }
   }
 }
 
@@ -162,7 +163,7 @@ function AiLayout({ trip }: { trip: Trip }) {
   const [layout, setLayout] = useState(loadLayout)
   const [resizing, setResizing] = useState(false)
   const rowRef = useRef<HTMLDivElement>(null)
-  const { chatWidth, view, side } = layout
+  const { chatWidth, view, side, sized: userSized } = layout
   const [sliding, setSliding] = useState(false)
   const busy = useUi((s) => s.assistantBusy)
   const pathRef = useRef(pathname)
@@ -184,6 +185,8 @@ function AiLayout({ trip }: { trip: Trip }) {
   useEffect(() => () => window.clearTimeout(flashTimer.current), [])
   const [rowWidth, setRowWidth] = useState(0)
   const shownChat = rowWidth ? Math.max(MIN_CHAT, Math.min(chatWidth, rowWidth - MIN_CANVAS)) : chatWidth
+  const busyChat = rowWidth ? Math.max(MIN_CHAT, Math.min(Math.round(rowWidth / 2), rowWidth - MIN_CANVAS)) : chatWidth
+  const effectiveChat = busy && !userSized ? Math.max(shownChat, busyChat) : shownChat
 
   useEffect(() => {
     const el = rowRef.current
@@ -195,7 +198,7 @@ function AiLayout({ trip }: { trip: Trip }) {
 
   useEffect(() => localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout)), [layout])
   const setView = (v: PanelView): void => setLayout((l) => ({ ...l, view: v }))
-  const setWidth = (w: number): void => setLayout((l) => ({ ...l, chatWidth: w }))
+  const setWidth = (w: number): void => setLayout((l) => ({ ...l, chatWidth: w, sized: true }))
   // Moves the chat between the left and right edges; the chat slides in from the side it lands on.
   function switchSide(): void {
     setLayout((l) => ({ ...l, side: l.side === 'left' ? 'right' : 'left' }))
@@ -312,8 +315,8 @@ function AiLayout({ trip }: { trip: Trip }) {
 
         {/* The chat stays mounted in every view so drafts, attachments and scroll position survive. */}
         <div
-          className={cn('min-w-0', view === 'chat' ? 'flex-1' : 'shrink-0', view === 'canvas' && 'hidden', sliding && (side === 'left' ? 'animate-slide-in-left' : 'animate-slide-in-right'))}
-          style={view === 'split' ? { width: shownChat } : undefined}
+          className={cn('min-w-0', view === 'chat' ? 'flex-1' : 'shrink-0', view === 'canvas' && 'hidden', !resizing && 'transition-[width] duration-300', sliding && (side === 'left' ? 'animate-slide-in-left' : 'animate-slide-in-right'))}
+          style={view === 'split' ? { width: effectiveChat } : undefined}
         >
           <ChatPanel
             trip={trip}

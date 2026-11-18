@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowRight, BedDouble, Bus, CheckCircle2, Car, Clock, Compass, ExternalLink, MapPin, Plane, Ship, Star, TrainFront, type LucideIcon } from 'lucide-react'
 import { formatMoney, nightsBetween, optionTotal, partyLabel, priceBasis } from '@shared/domain'
 import type { Item, Trip, TripOption } from '@shared/types'
@@ -30,6 +30,11 @@ function minutesBetween(a?: string | null, b?: string | null): number | null {
   return Number.isFinite(m) && m > 0 ? m : null
 }
 
+const starClass = (stars: string): string => {
+  const n = stars.match(/\d+/)?.[0]
+  return n ? `${n}-star hotel` : stars
+}
+
 const duration = (o: TripOption): string => {
   if (o.details.Duration) return o.details.Duration
   const m = minutesBetween(o.startAt, o.endAt)
@@ -40,9 +45,9 @@ const duration = (o: TripOption): string => {
 function PriceLine({ option, trip, total }: { option: TripOption; trip: Trip; total: number | null }) {
   const basis = [priceBasis(option, trip), `for ${partyLabel(trip)}`].filter(Boolean).join(' · ')
   return (
-    <div className="min-w-0 text-right">
-      <p className="font-display text-xl font-bold tracking-tight text-ink-900 tabular-nums">{total === 0 ? 'Free' : formatMoney(total, option.currency)}</p>
-      <p className="text-[11px] text-ink-400">{basis}</p>
+    <div className="shrink-0 text-right">
+      <p className="whitespace-nowrap font-display text-xl font-bold tracking-tight text-ink-900 tabular-nums">{total === 0 ? 'Free' : formatMoney(total, option.currency)}</p>
+      <p className="text-[11px] whitespace-nowrap text-ink-400">{basis}</p>
     </div>
   )
 }
@@ -95,21 +100,52 @@ function PackageToggle({ option }: { option: TripOption }) {
   )
 }
 
-/** A photo when we have one, otherwise a tinted placeholder that still tells the kind apart. */
+/** Photo carousel that cycles through the option's photos, or a tinted placeholder when there are none. */
 function Hero({ option, kind, className, children }: { option: TripOption; kind: Item['kind']; className?: string; children?: ReactNode }) {
-  const [broken, setBroken] = useState(false)
+  const [broken, setBroken] = useState<string[]>([])
+  const [index, setIndex] = useState(0)
+  const [paused, setPaused] = useState(false)
   const Icon = kind === 'stay' ? BedDouble : kind === 'activity' ? activityIcon(option) : Compass
+  const photos = [...new Set([option.imageUrl, ...option.imageUrls].filter((p): p is string => !!p))].filter((p) => !broken.includes(p))
+  const count = photos.length
+  const current = count ? index % count : 0
+
+  useEffect(() => {
+    if (count < 2 || paused) return
+    const timer = window.setInterval(() => setIndex((i) => (i + 1) % count), 4000)
+    return () => window.clearInterval(timer)
+  }, [count, paused])
+
   return (
-    <div className={cn('relative overflow-hidden bg-gradient-to-br', tintFor(option, kind), className)}>
-      {option.imageUrl && !broken ? (
-        <img src={option.imageUrl} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="absolute inset-0 size-full object-cover" />
-      ) : (
+    <div
+      className={cn('relative overflow-hidden bg-gradient-to-br', tintFor(option, kind), className)}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
+      {photos.map((p, i) => (
+        <img
+          key={p}
+          src={p}
+          alt=""
+          referrerPolicy="no-referrer"
+          onError={() => setBroken((b) => [...b, p])}
+          className={cn('absolute inset-0 size-full object-cover transition-opacity duration-700', i === current ? 'opacity-100' : 'opacity-0')}
+        />
+      ))}
+      {!count && (
         <>
           <div className="hero-dots absolute inset-0 opacity-40 invert" />
           <Icon className="absolute -right-3 -bottom-4 size-24 rotate-[-12deg] text-white/25" />
         </>
       )}
       <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/10" />
+      {count > 1 && (
+        <div className="absolute bottom-1.5 left-1/2 flex -translate-x-1/2 gap-1">
+          {photos.map((p, i) => (
+            <span key={p} className={cn('h-1 rounded-full bg-white transition-all', i === current ? 'w-4' : 'w-1 opacity-60')} />
+          ))}
+        </div>
+      )}
       {children}
     </div>
   )
@@ -188,7 +224,7 @@ export function StayCard({ option, item, trip, onOpen }: { option: TripOption; i
       </Hero>
       <div className="p-3.5">
         <div className="flex items-start justify-between gap-3">
-          <h4 className="min-w-0 line-clamp-2 font-display text-[16px] leading-snug font-bold text-ink-900">{option.title}</h4>
+          <h4 className="min-w-0 flex-1 line-clamp-2 font-display text-[16px] leading-snug font-bold text-ink-900">{option.title}</h4>
           <PriceLine option={option} trip={trip} total={total} />
         </div>
         {option.location && (
@@ -196,6 +232,9 @@ export function StayCard({ option, item, trip, onOpen }: { option: TripOption; i
             <MapPin className="size-3.5 shrink-0" />
             <span className="truncate">{option.location}</span>
           </p>
+        )}
+        {option.details.Stars && (
+          <p className="mt-1 text-xs font-medium text-ink-700">{starClass(option.details.Stars)}</p>
         )}
         {(cin || cout) && (
           <div className="mt-2.5 flex items-stretch gap-1.5 text-xs">
@@ -279,6 +318,7 @@ export function TransportCard({ option, item, trip, onOpen }: { option: TripOpti
             <Clock className="size-3.5" /> {day(option.startAt ?? item.startDate) || 'Date open'}
           </p>
           {option.details.Baggage && <p className="mt-0.5 truncate text-[11px] text-ink-400">{option.details.Baggage}</p>}
+          {option.details.Aircraft && <p className="mt-0.5 truncate text-[11px] text-ink-400">{option.details.Aircraft}</p>}
           {ref && <p className="mt-1 inline-block rounded-md bg-ocean-50 px-2 py-0.5 font-mono text-[11px] text-ocean-700">{ref}</p>}
         </div>
         <PriceLine option={option} trip={trip} total={total} />

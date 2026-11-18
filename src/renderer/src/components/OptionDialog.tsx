@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, ExternalLink, Globe, MapPin, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Globe, MapPin, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import { CURRENCIES, formatMoney, KINDS, optionTotal, PRICE_UNITS, STATUSES } from '@shared/domain'
 import type { Item, OptionInput, OptionStatus, PriceUnit, Trip, TripOption } from '@shared/types'
 import { useTrip, useUi } from '@/lib/store'
@@ -97,26 +98,85 @@ function Row({ label, mark, className, children }: { label: string; mark?: 'edit
   )
 }
 
-/** Photo strip: a large picture plus thumbnails; broken images are skipped. */
+const shift = (i: number, d: number, n: number): number => (i + d + n) % n
+
+/** Photo strip with a full-screen viewer; broken images are skipped. */
 function Gallery({ photos, title }: { photos: string[]; title: string }) {
   const [active, setActive] = useState(0)
   const [broken, setBroken] = useState<string[]>([])
+  const [full, setFull] = useState<number | null>(null)
   const shown = photos.filter((p) => !broken.includes(p))
-  if (!shown.length) return null
-  const current = shown[Math.min(active, shown.length - 1)]
+  const count = shown.length
   const fail = (p: string) => setBroken((b) => [...b, p])
+
+  useEffect(() => {
+    if (full == null) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFull(null)
+      else if (e.key === 'ArrowRight') setFull((f) => (f == null ? f : shift(f, 1, count)))
+      else if (e.key === 'ArrowLeft') setFull((f) => (f == null ? f : shift(f, -1, count)))
+      else return
+      e.stopPropagation()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [full, count])
+
+  if (!count) return null
+  const index = Math.min(active, count - 1)
+  const current = shown[index]
+  const viewing = full == null ? null : Math.min(full, count - 1)
   return (
     <div className="space-y-2">
-      <img src={current} alt={title} referrerPolicy="no-referrer" className="h-40 w-full rounded-xl object-cover" onError={() => fail(current)} />
-      {shown.length > 1 && (
+      <button type="button" onClick={() => setFull(index)} aria-label="View photos full screen" className="block w-full cursor-zoom-in">
+        <img src={current} alt={title} referrerPolicy="no-referrer" className="h-40 w-full rounded-xl object-cover" onError={() => fail(current)} />
+      </button>
+      {count > 1 && (
         <div className="flex gap-1.5 overflow-x-auto">
           {shown.map((p, i) => (
-            <button key={p} type="button" onClick={() => setActive(i)} className={cn('h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2', i === active ? 'border-ocean-500' : 'border-transparent opacity-70 hover:opacity-100')}>
+            <button key={p} type="button" onClick={() => setActive(i)} className={cn('h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2', i === index ? 'border-ocean-500' : 'border-transparent opacity-70 hover:opacity-100')}>
               <img src={p} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" onError={() => fail(p)} />
             </button>
           ))}
         </div>
       )}
+      {viewing != null &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${title} photos`}
+            onClick={() => setFull(null)}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="pointer-events-auto fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-6 animate-fade-in"
+          >
+            <img
+              src={shown[viewing]}
+              alt={title}
+              referrerPolicy="no-referrer"
+              onClick={(e) => e.stopPropagation()}
+              onError={() => fail(shown[viewing])}
+              className="max-h-full max-w-full rounded-lg object-contain"
+            />
+            <button type="button" aria-label="Close" onClick={() => setFull(null)} className="absolute top-4 right-4 flex size-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25">
+              <X className="size-5" />
+            </button>
+            {count > 1 && (
+              <>
+                <button type="button" aria-label="Previous photo" onClick={(e) => { e.stopPropagation(); setFull((f) => (f == null ? f : shift(f, -1, count))) }} className="absolute left-4 flex size-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25">
+                  <ChevronLeft className="size-6" />
+                </button>
+                <button type="button" aria-label="Next photo" onClick={(e) => { e.stopPropagation(); setFull((f) => (f == null ? f : shift(f, 1, count))) }} className="absolute right-4 flex size-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25">
+                  <ChevronRight className="size-6" />
+                </button>
+                <p className="absolute bottom-4 text-sm text-white/80 tabular-nums">
+                  {viewing + 1} / {count}
+                </p>
+              </>
+            )}
+          </div>,
+          document.body
+        )}
     </div>
   )
 }
@@ -131,7 +191,7 @@ function DetailView({ option: o, item, trip, more, onToggleMore }: { option: Tri
   const scores = (['location', 'comfort', 'flexibility'] as const).filter((k) => o.scores[k] != null)
   const details = Object.entries(o.details)
   const changed = o.edited.map((k) => FIELD_LABELS[k] ?? k)
-  const hasMore = !!(o.url || o.cons.length || scores.length || details.length || o.notes || o.imageUrls.length)
+  const hasMore = !!(o.url || o.cons.length || scores.length || details.length || o.notes)
 
   return (
     <div className="space-y-5">
@@ -149,6 +209,8 @@ function DetailView({ option: o, item, trip, more, onToggleMore }: { option: Tri
           <p className="text-xs text-ink-500">{changed.length ? `You changed: ${changed.join(', ')}.` : 'Exactly as the assistant suggested it.'}</p>
         )}
       </div>
+
+      <Gallery photos={o.imageUrls} title={o.title} />
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
         <Row label="Total" mark={edited('price', 'priceUnit', 'currency')}>
@@ -296,8 +358,6 @@ function DetailView({ option: o, item, trip, more, onToggleMore }: { option: Tri
               </a>
             </Row>
           )}
-
-          <Gallery photos={o.imageUrls} title={o.title} />
 
           <p className="text-xs text-ink-400">
             {o.source === 'ai' ? 'Suggested by AI' : 'Added by you'} on {new Date(o.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -614,7 +674,7 @@ export function OptionDialog() {
           </div>
         </div>
 
-        <Field label="Photos" mark={mark('imageUrls')} className="col-span-6" hint="Up to 6 photo links, one per line; the first is the cover">
+        <Field label="Photos" mark={mark('imageUrls')} className="col-span-6" hint="Up to 10 photo links, one per line; the first is the cover">
           <Textarea value={form.imageUrls} onChange={(e) => set('imageUrls', e.target.value)} placeholder="https://…" />
         </Field>
 

@@ -1,0 +1,1101 @@
+{
+  "nodes": [
+    {
+      "id": "readme_wayfinder_app",
+      "label": "Wayfinder App",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 1",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_local_first_design",
+      "label": "Local-First Design (SQLite on Mac)",
+      "file_type": "rationale",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 14",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_ai_first_chat",
+      "label": "AI-First Chat Assistant",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 7",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_classic_mode",
+      "label": "Classic Mode (Forms/Board/Tables)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 13",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_package_card",
+      "label": "Package Card",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 8",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_research_browser",
+      "label": "Research Browser (shared with assistant)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 11",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_trip_entity",
+      "label": "Trip Entity",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 53",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_stop_entity",
+      "label": "Stop Entity",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 53",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_need_entity",
+      "label": "Need (Item) Entity",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 54",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_option_entity",
+      "label": "Option Entity",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 55",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_no_booking_rule",
+      "label": "No Booking / No Payment Rule",
+      "file_type": "rationale",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 7",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_electron_process_model",
+      "label": "Electron Four-Process Model",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 14",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_main_process",
+      "label": "Main Process (Node.js)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 52",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_preload_bridge",
+      "label": "Preload Bridge (window.api / contextBridge)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 55",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_renderer_react",
+      "label": "Renderer (React 19, Tailwind 4, Zustand)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 55",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_research_webcontentsview",
+      "label": "Research WebContentsView",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 56",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_ipc_contract",
+      "label": "IPC Contract (channel registry)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 162",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_assistant_engine",
+      "label": "AI Assistant Engine (tool loop)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 188",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_llm_clients",
+      "label": "LLM Clients (OpenAI-compatible + Anthropic)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 250",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_system_prompt",
+      "label": "System Prompt (rebuilt per step)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 227",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_plan_tools",
+      "label": "Plan Tools (assistant tool group)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 238",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_browser_tools",
+      "label": "Browser Tools (assistant tool group)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 238",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_blocked_click_guard",
+      "label": "BLOCKED_CLICK Safety Guard",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 266",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_geocoding_nominatim",
+      "label": "Geocoding (Nominatim, rate-limited, cached)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 270",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_pdf_export",
+      "label": "PDF Export (hidden Electron window)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 272",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_sqlite_storage",
+      "label": "SQLite Storage (WAL, foreign keys)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 113",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_domain_model",
+      "label": "Domain Model (Trip/Stop/Item/Option/Message)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 95",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_shared_domain_logic",
+      "label": "Shared Domain Logic (src/shared/)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 79",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_overlap_check",
+      "label": "Time Overlap Clash Check",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 153",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_context_isolation_security",
+      "label": "Context Isolation Security Model",
+      "file_type": "rationale",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 283",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_api_key_safestorage",
+      "label": "API Key Encryption (macOS safeStorage)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 288",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_prompt_injection_mitigation",
+      "label": "Prompt Injection Mitigation (untrusted web content)",
+      "file_type": "rationale",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 289",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_budget_split",
+      "label": "Budget Split (ask_choice flow, BudgetPlanDialog)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 225",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_architecture_provider_neutral_ai",
+      "label": "Provider-Neutral AI (OpenAI-compat + Anthropic)",
+      "file_type": "rationale",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 9",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_development_dev_console",
+      "label": "Developer Console (npm run console, port 4590)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/DEVELOPMENT.md",
+      "source_location": "line 52",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_development_postinstall_rebuild",
+      "label": "Postinstall: better-sqlite3 Rebuild + Brand",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/DEVELOPMENT.md",
+      "source_location": "line 21",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_development_ipc_channel_convention",
+      "label": "IPC Channel Convention (group:action naming)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/DEVELOPMENT.md",
+      "source_location": "line 82",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_development_path_aliases",
+      "label": "Path Aliases (@ and @shared)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/DEVELOPMENT.md",
+      "source_location": "line 73",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_development_smoke_test",
+      "label": "Smoke Test (scripts/smoke.mjs)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/DEVELOPMENT.md",
+      "source_location": "line 118",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_development_live_check",
+      "label": "Live Model Check (WAYFINDER_TEST_KEY)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/DEVELOPMENT.md",
+      "source_location": "line 121",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "dev_console_index_html_dev_console_ui",
+      "label": "Dev Console UI (HTML/JS single page)",
+      "file_type": "code",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/dev-console/index.html",
+      "source_location": "line 1",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "dev_console_index_html_load",
+      "label": "load() — fetch commands and paint status",
+      "file_type": "code",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/dev-console/index.html",
+      "source_location": "line 166",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "dev_console_index_html_run",
+      "label": "run() — terminal or stream mode execution",
+      "file_type": "code",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/dev-console/index.html",
+      "source_location": "line 231",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "dev_console_index_html_paint_status",
+      "label": "paintStatus() — render service pills",
+      "file_type": "code",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/dev-console/index.html",
+      "source_location": "line 179",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "dev_console_index_html_render_groups",
+      "label": "renderGroups() — command card grid",
+      "file_type": "code",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/dev-console/index.html",
+      "source_location": "line 195",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "dev_console_index_html_api_commands",
+      "label": "/api/commands endpoint",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/dev-console/index.html",
+      "source_location": "line 167",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "dev_console_index_html_api_stream",
+      "label": "/api/stream endpoint (SSE output)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/dev-console/index.html",
+      "source_location": "line 252",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "dev_console_index_html_api_terminal",
+      "label": "/api/terminal endpoint (open in Terminal)",
+      "file_type": "concept",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/dev-console/index.html",
+      "source_location": "line 235",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "src_renderer_index_html_renderer_entry",
+      "label": "Renderer HTML Entry (CSP, root div)",
+      "file_type": "code",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/src/renderer/index.html",
+      "source_location": "line 1",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "src_renderer_index_html_csp_policy",
+      "label": "Content Security Policy (renderer)",
+      "file_type": "rationale",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/src/renderer/index.html",
+      "source_location": "line 6",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "resources_icon_png_wayfinder_icon",
+      "label": "Wayfinder App Icon (compass on dark background)",
+      "file_type": "image",
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/resources/icon.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "readme_wayfinder_app",
+      "target": "readme_local_first_design",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 14",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_wayfinder_app",
+      "target": "readme_ai_first_chat",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 7",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_wayfinder_app",
+      "target": "readme_classic_mode",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 13",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_wayfinder_app",
+      "target": "readme_research_browser",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308046/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 11",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_ai_first_chat",
+      "target": "readme_no_booking_rule",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 7",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_trip_entity",
+      "target": "readme_stop_entity",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 53",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_trip_entity",
+      "target": "readme_need_entity",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 54",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_need_entity",
+      "target": "readme_option_entity",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 55",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_wayfinder_app",
+      "target": "docs_architecture_electron_process_model",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 97",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_electron_process_model",
+      "target": "docs_architecture_main_process",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 52",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_electron_process_model",
+      "target": "docs_architecture_preload_bridge",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 55",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_electron_process_model",
+      "target": "docs_architecture_renderer_react",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 55",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_electron_process_model",
+      "target": "docs_architecture_research_webcontentsview",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 56",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_renderer_react",
+      "target": "docs_architecture_preload_bridge",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 35",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_preload_bridge",
+      "target": "docs_architecture_ipc_contract",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 36",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_ipc_contract",
+      "target": "docs_architecture_main_process",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 162",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_main_process",
+      "target": "docs_architecture_assistant_engine",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 52",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_assistant_engine",
+      "target": "docs_architecture_llm_clients",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 40",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_assistant_engine",
+      "target": "docs_architecture_system_prompt",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 227",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_assistant_engine",
+      "target": "docs_architecture_plan_tools",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 238",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_assistant_engine",
+      "target": "docs_architecture_browser_tools",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 238",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_assistant_engine",
+      "target": "docs_architecture_budget_split",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 225",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_research_webcontentsview",
+      "target": "docs_architecture_blocked_click_guard",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 266",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_main_process",
+      "target": "docs_architecture_geocoding_nominatim",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 52",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_main_process",
+      "target": "docs_architecture_pdf_export",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 52",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_main_process",
+      "target": "docs_architecture_sqlite_storage",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 52",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_sqlite_storage",
+      "target": "docs_architecture_domain_model",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 113",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_domain_model",
+      "target": "docs_architecture_shared_domain_logic",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 79",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_domain_model",
+      "target": "docs_architecture_overlap_check",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 153",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_context_isolation_security",
+      "target": "docs_architecture_preload_bridge",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 283",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_api_key_safestorage",
+      "target": "docs_architecture_main_process",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 288",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_prompt_injection_mitigation",
+      "target": "docs_architecture_system_prompt",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 289",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_blocked_click_guard",
+      "target": "readme_no_booking_rule",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 266",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_provider_neutral_ai",
+      "target": "docs_architecture_llm_clients",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 9",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_development_dev_console",
+      "target": "dev_console_index_html_dev_console_ui",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/DEVELOPMENT.md",
+      "source_location": "line 52",
+      "weight": 1.0
+    },
+    {
+      "source": "dev_console_index_html_load",
+      "target": "dev_console_index_html_api_commands",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/dev-console/index.html",
+      "source_location": "line 167",
+      "weight": 1.0
+    },
+    {
+      "source": "dev_console_index_html_load",
+      "target": "dev_console_index_html_paint_status",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/dev-console/index.html",
+      "source_location": "line 169",
+      "weight": 1.0
+    },
+    {
+      "source": "dev_console_index_html_load",
+      "target": "dev_console_index_html_render_groups",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/dev-console/index.html",
+      "source_location": "line 169",
+      "weight": 1.0
+    },
+    {
+      "source": "dev_console_index_html_run",
+      "target": "dev_console_index_html_api_terminal",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/dev-console/index.html",
+      "source_location": "line 235",
+      "weight": 1.0
+    },
+    {
+      "source": "dev_console_index_html_run",
+      "target": "dev_console_index_html_api_stream",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/dev-console/index.html",
+      "source_location": "line 252",
+      "weight": 1.0
+    },
+    {
+      "source": "src_renderer_index_html_renderer_entry",
+      "target": "src_renderer_index_html_csp_policy",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/src/renderer/index.html",
+      "source_location": "line 6",
+      "weight": 1.0
+    },
+    {
+      "source": "src_renderer_index_html_csp_policy",
+      "target": "docs_architecture_context_isolation_security",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/src/renderer/index.html",
+      "source_location": "line 6",
+      "weight": 1.0
+    },
+    {
+      "source": "resources_icon_png_wayfinder_icon",
+      "target": "readme_wayfinder_app",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/resources/icon.png",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "docs_development_ipc_channel_convention",
+      "target": "docs_architecture_ipc_contract",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/DEVELOPMENT.md",
+      "source_location": "line 82",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_development_smoke_test",
+      "target": "docs_architecture_system_prompt",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.75,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md",
+      "source_location": "line 235",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_research_browser",
+      "target": "docs_architecture_research_webcontentsview",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 11",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_local_first_design",
+      "target": "docs_architecture_sqlite_storage",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 14",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_ai_first_chat",
+      "target": "docs_architecture_assistant_engine",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md",
+      "source_location": "line 7",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_development_path_aliases",
+      "target": "docs_architecture_shared_domain_logic",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/DEVELOPMENT.md",
+      "source_location": "line 73",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [
+    {
+      "id": "security_model_triad",
+      "label": "Renderer Security: Context Isolation + CSP + Preload Bridge",
+      "nodes": [
+        "docs_architecture_context_isolation_security",
+        "src_renderer_index_html_csp_policy",
+        "docs_architecture_preload_bridge"
+      ],
+      "relation": "implement",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md"
+    },
+    {
+      "id": "ai_safety_enforcement",
+      "label": "AI Safety: No-Booking Rule + BLOCKED_CLICK + Prompt Injection Mitigation",
+      "nodes": [
+        "readme_no_booking_rule",
+        "docs_architecture_blocked_click_guard",
+        "docs_architecture_prompt_injection_mitigation"
+      ],
+      "relation": "implement",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md"
+    },
+    {
+      "id": "domain_entities_core",
+      "label": "Core Domain Entities: Trip, Stop, Need, Option",
+      "nodes": [
+        "readme_trip_entity",
+        "readme_stop_entity",
+        "readme_need_entity",
+        "readme_option_entity"
+      ],
+      "relation": "form",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md"
+    }
+  ],
+  "input_tokens": 0,
+  "output_tokens": 0
+}

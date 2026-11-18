@@ -7,6 +7,7 @@ import { TopBar } from '@/components/TopBar'
 import { TripDialog } from '@/components/TripDialog'
 import { Button, Card, Tip } from '@/components/ui'
 import { ACCEPT, MAX_ATTACHMENTS, processFile } from '@/lib/attachments'
+import { cn } from '@/lib/utils'
 import { toast } from '@/lib/toast'
 import { useMode, useSettings } from '@/lib/settings'
 import { useTrip, useUi } from '@/lib/store'
@@ -183,6 +184,7 @@ function AiHome({ trips, remove, onManual }: { trips: Trip[] | null; remove: (t:
   const [reading, setReading] = useState(0)
   const [attachError, setAttachError] = useState<string | null>(null)
   const [models, setModels] = useState<ModelInfo[]>([])
+  const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const canStart = (!!text.trim() || attachments.length > 0) && reading === 0 && !starting
@@ -243,7 +245,22 @@ function AiHome({ trips, remove, onManual }: { trips: Trip[] | null; remove: (t:
             </div>
 
             <form
-              className="ai-edge animate-rise mt-9 rounded-[28px] p-3 shadow-glow [animation-delay:90ms]"
+              className={cn(
+                'ai-edge animate-rise mt-9 rounded-[28px] p-3 shadow-glow [animation-delay:90ms] transition',
+                dragging && 'bg-ocean-50/60 ring-2 ring-ocean-500'
+              )}
+              onDragOver={(e) => {
+                if ([...e.dataTransfer.types].includes('Files')) {
+                  e.preventDefault()
+                  setDragging(true)
+                }
+              }}
+              onDragLeave={(e) => e.currentTarget === e.target && setDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault()
+                setDragging(false)
+                void addFiles([...e.dataTransfer.files])
+              }}
               onSubmit={(e) => {
                 e.preventDefault()
                 void start()
