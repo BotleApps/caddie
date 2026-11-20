@@ -1,5 +1,6 @@
 import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
+import { existsSync } from 'node:fs'
 import { initDb } from './db'
 import { registerIpc } from './ipc'
 import { attachResearchBrowser } from './browser'
@@ -51,8 +52,15 @@ else app.setPath('userData', join(app.getPath('appData'), 'my-vacation-assistant
 app.setName('Caddie')
 
 app.whenReady().then(() => {
-  // Packaged builds get their icon from the app bundle; in dev the Dock would show Electron's.
-  if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(join(app.getAppPath(), 'resources/icon.png'))
+  // Packaged builds get their icon from the app bundle; in dev set it explicitly so the Dock shows the right icon.
+  if (process.platform === 'darwin' && !app.isPackaged) {
+    const iconCandidates = [
+      join(app.getAppPath(), 'resources/icon.png'),
+      join(__dirname, '../../resources/icon.png'),
+    ]
+    const iconPath = iconCandidates.find(p => existsSync(p))
+    if (iconPath) app.dock?.setIcon(iconPath)
+  }
   initDb(join(app.getPath('userData'), 'wayfinder.db'))
   registerIpc()
   createWindow()

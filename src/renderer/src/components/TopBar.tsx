@@ -4,14 +4,12 @@ import { LayoutGrid, Settings, Sparkles } from 'lucide-react'
 import { useMode, useSettings } from '@/lib/settings'
 import { Button, Tip } from './ui'
 import { cn } from '@/lib/utils'
+import logoUrl from '@/assets/logo.png'
 
 export function Logo() {
   return (
     <Link to="/" className="flex items-center gap-2 text-ink-900">
-      <span className="ai-orb relative flex size-7 items-center justify-center rounded-full">
-        <span className="absolute inset-[3px] rounded-full bg-sand-100" />
-        <span className="relative size-2 rounded-full bg-ink-900" />
-      </span>
+      <img src={logoUrl} alt="" className="size-7 shrink-0" />
       <span className="font-display text-[17px] font-bold tracking-tight">Caddie</span>
     </Link>
   )

@@ -44,8 +44,10 @@ Most AI travel tools hand you a wall of text: *"Day 1: Visit the beach."* You st
 | Compare options with your own weights | Get ready to go (passes, brief & packing) |
 | :---: | :---: |
 | ![Compare view](docs/media/compare.png) | ![Prepare tab](docs/media/prepare.png) |
-| **Day-by-day timeline with clash checks** | **Full route plotted on a map** |
+| **Day-by-day timeline with meals & clash checks** | **Full route plotted on a map** |
 | ![Itinerary view](docs/media/itinerary.png) | ![Map view](docs/media/map.png) |
+| **Live, party-aware budget** | **Drag-and-drop decision board** |
+| ![Budget view](docs/media/budget.png) | ![Board view](docs/media/board.png) |
 
 ---
 
