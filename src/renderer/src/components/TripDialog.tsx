@@ -42,7 +42,7 @@ export function TripDialog({ open, onOpenChange, trip, defaultCurrency = 'INR', 
     setForm(
       trip
         ? { ...trip }
-        : { name: '', adults: 2, children: 0, tripType: 'Leisure', currency: defaultCurrency, preferences: '', budget: null }
+        : { name: '', adults: 2, children: 0, infants: 0, seniors: 0, tripType: 'Leisure', currency: defaultCurrency, preferences: '', budget: null }
     )
     setDestText(trip?.destinations.join(', ') ?? '')
     setScope('package')
@@ -118,6 +118,12 @@ export function TripDialog({ open, onOpenChange, trip, defaultCurrency = 'INR', 
         <Field label="Children">
           <Stepper value={form.children ?? 0} onChange={(v) => set('children', v)} />
         </Field>
+        <Field label="Infants">
+          <Stepper value={form.infants ?? 0} onChange={(v) => set('infants', v)} />
+        </Field>
+        <Field label="Seniors">
+          <Stepper value={form.seniors ?? 0} onChange={(v) => set('seniors', v)} />
+        </Field>
         <Field label="Total budget">
           <Input
             type="number"
@@ -159,6 +165,17 @@ export function TripDialog({ open, onOpenChange, trip, defaultCurrency = 'INR', 
             value={form.preferences ?? ''}
             onChange={(e) => set('preferences', e.target.value)}
             placeholder="e.g. Vegetarian food nearby, pool for kids, no red-eye flights, walkable to beach, prefer boutique stays…"
+          />
+        </Field>
+        <Field label="Point-to-point transfers" hint="Airport, hotel and day-trip rides. Home area is set in Travel." className="col-span-2">
+          <Segmented<'ask' | 'on' | 'off'>
+            value={form.transfers === true ? 'on' : form.transfers === false ? 'off' : 'ask'}
+            onChange={(v) => set('transfers', v === 'ask' ? null : v === 'on')}
+            options={[
+              { value: 'ask', label: 'Not asked' },
+              { value: 'on', label: 'On' },
+              { value: 'off', label: 'Off' }
+            ]}
           />
         </Field>
 

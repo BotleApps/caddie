@@ -1,5 +1,6 @@
-import { nightsBetween } from './domain'
-import type { Item, Stop, Trip, TripOption } from './types'
+import { formatMoney, formatRange, nightsBetween, optionTotal } from './domain'
+import { timingIssues } from './timing'
+import type { Item, ItemKind, Stop, Trip, TripOption } from './types'
 
 const norm = (s: string): string =>
   s
@@ -28,6 +29,8 @@ export interface Legs {
   /** One entry per consecutive pair of stops, even when nothing is planned yet. */
   between: { from: Stop; to: Stop; items: Item[] }[]
   departure: Item[]
+  /** Local transfers (transfer flag) tied to a stop, e.g. airport to hotel or hotel to sights. */
+  local: Item[]
   other: Item[]
 }
 
@@ -38,6 +41,7 @@ export function classifyTransport(trip: Pick<Trip, 'stops'> & Partial<Pick<Trip,
     arrival: [],
     between: stops.slice(1).map((to, i) => ({ from: stops[i], to, items: [] })),
     departure: [],
+    local: [],
     other: []
   }
   const last = stops.length - 1
@@ -45,6 +49,10 @@ export function classifyTransport(trip: Pick<Trip, 'stops'> & Partial<Pick<Trip,
   for (const t of items.filter((i) => i.kind === 'transport')) {
     if (!stops.length) {
       legs.other.push(t)
+      continue
+    }
+    if (t.transfer && t.stopId && stops.some((s) => s.id === t.stopId)) {
+      legs.local.push(t)
       continue
     }
     const ends = legEnds(t)
@@ -99,6 +107,34 @@ export interface PlanIssue {
   ask?: string
 }
 
+/** Warns when chosen options take the trip over its budget, or travel (transfers included) over its range. */
+function budgetIssues(trip: Trip, items: Item[], options: TripOption[]): PlanIssue[] {
+  const kinds = new Map(items.map((i) => [i.id, i.kind]))
+  const spent: Record<ItemKind, number> = { transport: 0, stay: 0, activity: 0 }
+  for (const o of options) {
+    const kind = kinds.get(o.itemId)
+    if (kind && (o.selected || o.status === 'booked')) spent[kind] += optionTotal(o, trip) ?? 0
+  }
+  const all = spent.transport + spent.stay + spent.activity
+  const issues: PlanIssue[] = []
+  if (trip.budget != null && all > trip.budget)
+    issues.push({
+      id: 'over-budget',
+      level: 'warn',
+      text: `Chosen options total ${formatMoney(all, trip.currency)}, over the ${formatMoney(trip.budget, trip.currency)} budget`,
+      ask: 'Swap the most expensive chosen options for cheaper ones, or say which part of the budget to raise.'
+    })
+  const travel = trip.budgetPlan?.transport
+  if (travel && spent.transport > travel.max)
+    issues.push({
+      id: 'over-travel',
+      level: 'warn',
+      text: `Travel, transfers included, is ${formatMoney(spent.transport, trip.currency)}, above its ${formatRange(travel, trip.currency)} range`,
+      ask: 'Find cheaper travel, transfers included, or rebalance the budget split.'
+    })
+  return issues
+}
+
 /** Finds gaps in the stay and transfer plan: nights without a bed, missing transfers, mismatched dates. */
 export function planIssues(trip: Trip, items: Item[], options: TripOption[]): PlanIssue[] {
   const issues: PlanIssue[] = []
@@ -121,7 +157,7 @@ export function planIssues(trip: Trip, items: Item[], options: TripOption[]): Pl
         text: /\b(return|back|home)\b/i.test(legs[0].title) ? 'Only the way back is planned, nothing to get there' : 'Only the way there is planned, nothing to get back home',
         ask: /\b(return|back|home)\b/i.test(legs[0].title) ? 'Find ways to get there.' : 'Plan the way back home.'
       })
-    return issues
+    return [...issues, ...budgetIssues(trip, items, options), ...timingIssues(trip, items, options)]
   }
 
   stops.forEach((stop, i) => {
@@ -181,5 +217,5 @@ export function planIssues(trip: Trip, items: Item[], options: TripOption[]): Pl
   if (trip.endDate && lastStop.endDate && lastStop.endDate !== trip.endDate)
     issues.push({ id: 'end-mismatch', level: 'info', text: `Trip ends ${trip.endDate} but the last stop ends ${lastStop.endDate}` })
 
-  return issues
+  return [...issues, ...budgetIssues(trip, items, options), ...timingIssues(trip, items, options)]
 }

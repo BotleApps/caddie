@@ -1,6 +1,13 @@
 node_modules
 out
 dist
+release
 .DS_Store
 *.log
-release
+
+# Local tool caches and editor/agent state (not part of the project)
+graphify-out
+.serena
+
+# TypeScript incremental build info
+*.tsbuildinfo

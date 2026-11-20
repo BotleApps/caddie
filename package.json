@@ -1,8 +1,21 @@
 {
   "name": "my-vacation-assistant",
-  "productName": "Wayfinder",
+  "productName": "Caddie",
   "version": "0.1.0",
   "description": "Local-first, AI-powered vacation planning assistant",
+  "license": "Apache-2.0",
+  "author": "Siva Kumar Vemula",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BotleApps/caddie.git"
+  },
+  "homepage": "https://github.com/BotleApps/caddie#readme",
+  "bugs": {
+    "url": "https://github.com/BotleApps/caddie/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "main": "./out/main/index.js",
   "private": true,
   "scripts": {
@@ -15,8 +28,11 @@
     "icon": "electron scripts/make-icon.cjs",
     "brand": "node scripts/brand-electron.mjs",
     "postinstall": "electron-rebuild -f -w better-sqlite3 && node scripts/brand-electron.mjs",
-    "package": "electron-vite build && electron-builder --mac --dir",
-    "install:mac": "npm run package && codesign --force --deep --sign - release/mac-arm64/Wayfinder.app && rm -rf /Applications/Wayfinder.app && ditto release/mac-arm64/Wayfinder.app /Applications/Wayfinder.app"
+    "package": "electron-vite build && electron-builder --mac dir",
+    "dist": "electron-vite build && electron-builder --mac dmg",
+    "dist:win": "electron-vite build && electron-builder --win nsis",
+    "dist:linux": "electron-vite build && electron-builder --linux AppImage",
+      "install:mac": "CSC_IDENTITY_AUTO_DISCOVERY=false npm run package && codesign --force --deep --sign - release/mac-arm64/Caddie.app && rm -rf /Applications/Caddie.app && ditto release/mac-arm64/Caddie.app /Applications/Caddie.app"
   },
   "devDependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -60,10 +76,10 @@
     "better-sqlite3": "^13.2.0",
     "maplibre-gl": "^6.18.0"
   },
-  "author": "Wayfinder",
+  "author": "Siva Kumar Vemula",
   "build": {
-    "appId": "com.wayfinder.app",
-    "productName": "Wayfinder",
+    "appId": "com.caddie.app",
+    "productName": "Caddie",
     "directories": {
       "buildResources": "build",
       "output": "release"
@@ -79,12 +95,45 @@
     "mac": {
       "icon": "build/icon.icns",
       "category": "public.app-category.travel",
-      "identity": null,
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
       "target": [
         {
-          "target": "dir"
+          "target": "dmg",
+          "arch": ["arm64", "x64"]
         }
       ]
-    }
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "category": "Utility",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "BotleApps",
+        "repo": "caddie"
+      }
+    ]
   }
 }

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import { Check, ChevronDown, Crown, ExternalLink, Pencil, Plus, Sparkles, Star } from 'lucide-react'
-import { CRITERIA, findPrompt, formatMoney, KINDS, optionTotal, PRICE_UNITS, scoreOptions, STATUSES } from '@shared/domain'
+import { Car, Check, ChevronDown, Crown, ExternalLink, Pencil, Plus, Sparkles, Star } from 'lucide-react'
+import { CRITERIA, findPrompt, formatMoney, KINDS, optionTotal, PRICE_UNITS, scoreOptions, STATUSES, travellerCount } from '@shared/domain'
 import type { CriterionKey, ItemKind, OptionStatus, ScoreWeights, TripOption } from '@shared/types'
 import { sortItemsChrono } from '@shared/package'
 import { useTrip, useUi } from '@/lib/store'
@@ -78,7 +78,7 @@ export default function ComparePage() {
     const keep = (o: TripOption): boolean => (scope === 'shortlist' ? o.status === 'shortlist' || o.status === 'booked' : scope === 'active' ? o.status !== 'rejected' : true)
     if (crossKind) {
       if (!trip) return []
-      const order = new Map(sortItemsChrono(items.filter((i) => i.kind === crossKind), options, trip).map((i, n) => [i.id, n]))
+      const order = new Map(sortItemsChrono(items.filter((i) => i.kind === crossKind), options, trip, items).map((i, n) => [i.id, n]))
       return options.filter((o) => order.has(o.itemId) && keep(o)).sort((a, b) => order.get(a.itemId)! - order.get(b.itemId)!)
     }
     return options.filter((o) => o.itemId === itemId && keep(o))
@@ -90,6 +90,8 @@ export default function ComparePage() {
   const scores: ReturnType<typeof scoreOptions> = new Map()
   for (const g of groups.values()) scoreOptions(g, { ...trip, weights }).forEach((v, k) => scores.set(k, v))
   const totals = new Map(columns.map((o) => [o.id, optionTotal(o, trip)]))
+  const isTransfer = (o: TripOption): boolean => !!items.find((i) => i.id === o.itemId)?.transfer
+  const hasTransfers = columns.some(isTransfer)
 
   const setScore = (o: TripOption, key: CriterionKey, v: number): void =>
     void window.api.options.update(o.id, { scores: { [key]: Math.max(0, Math.min(10, v)) } })
@@ -119,7 +121,7 @@ export default function ComparePage() {
     },
     {
       label: 'Trip total',
-      hint: `${trip.adults + trip.children} travellers`,
+      hint: `${travellerCount(trip)} travellers`,
       value: (o) => totals.get(o.id) ?? null,
       better: 'low',
       render: (o) => <span className="text-base font-semibold tabular-nums">{formatMoney(totals.get(o.id), o.currency)}</span>
@@ -143,6 +145,18 @@ export default function ComparePage() {
       render: (o) => <Rating value={o.rating} count={o.reviewCount} />
     },
     { label: 'Area', render: (o) => o.location || <span className="text-ink-400">—</span> },
+    {
+      label: 'Transfer cost',
+      hint: 'Counts under travel',
+      value: (o) => (isTransfer(o) ? (totals.get(o.id) ?? null) : null),
+      better: 'low',
+      render: (o) =>
+        isTransfer(o) ? (
+          <span className="font-semibold tabular-nums">{formatMoney(totals.get(o.id), o.currency)}</span>
+        ) : (
+          <span className="text-ink-400">—</span>
+        )
+    },
     {
       label: 'When',
       render: (o) =>
@@ -209,6 +223,22 @@ export default function ComparePage() {
         )
     },
     {
+      label: 'Offers',
+      render: (o) =>
+        o.deals.length ? (
+          <ul className="space-y-1 text-xs text-ink-700">
+            {o.deals.map((p, i) => (
+              <li key={i} className="flex gap-1.5">
+                <span className="text-sun-600">%</span>
+                {p}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <span className="text-ink-400">—</span>
+        )
+    },
+    {
       label: 'Details',
       render: (o) =>
         Object.keys(o.details).length ? (
@@ -242,7 +272,7 @@ export default function ComparePage() {
   }
 
   const overallBest = bestIds(rows.find((r) => r.label === 'Overall')!)
-  const shownRows = rows.filter((r) => r.label !== 'Assistant' || columns.some((o) => recs.has(o.id)))
+  const shownRows = rows.filter((r) => (r.label !== 'Assistant' || columns.some((o) => recs.has(o.id))) && (r.label !== 'Transfer cost' || hasTransfers) && (r.label !== 'Offers' || columns.some((o) => o.deals.length > 0)))
   const head = crossKind
     ? { kind: crossKind, title: `All ${crossLabel.toLowerCase()}, in order`, sub: `Across ${groups.size} need${groups.size === 1 ? '' : 's'}, side by side. Best match is picked within each need.` }
     : item
@@ -400,6 +430,11 @@ export default function ComparePage() {
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               {crossKind && <p className="mb-1 truncate text-[11px] font-semibold text-ocean-700">{items.find((i) => i.id === o.itemId)?.title}</p>}
+                              {isTransfer(o) && (
+                                <Badge tone="ocean" className="mb-1.5">
+                                  <Car /> Transfer
+                                </Badge>
+                              )}
                               {overallBest.has(o.id) && (
                                 <Badge tone="sun" className="mb-1.5">
                                   <Crown /> Best match

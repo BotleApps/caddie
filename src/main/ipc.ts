@@ -47,7 +47,8 @@ export function registerIpc(): void {
     'browser:setBounds': browser.setBrowserBounds,
     'geo:lookup': lookup,
     'geo:locateOptions': locateOptions,
-    'export:pdf': (tripId: string) => exportPdf(tripId, BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? null)
+    'export:pdf': (tripId: string, scope?: 'itinerary' | 'everything') =>
+      exportPdf(tripId, BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? null, scope)
   }
 
   for (const [channel, fn] of Object.entries(handlers)) {

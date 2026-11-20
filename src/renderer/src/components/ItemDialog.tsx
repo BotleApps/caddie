@@ -14,7 +14,8 @@ const empty = (kind: ItemKind, stopId: string | null = null): ItemInput => ({
   startDate: null,
   endDate: null,
   from: '',
-  to: ''
+  to: '',
+  transfer: false
 })
 
 export function ItemDialog({
@@ -26,7 +27,8 @@ export function ItemDialog({
   defaultStopId = null,
   defaultFrom,
   defaultTo,
-  defaultDate
+  defaultDate,
+  defaultTransfer = false
 }: {
   open: boolean
   onOpenChange: (o: boolean) => void
@@ -37,6 +39,8 @@ export function ItemDialog({
   defaultFrom?: string
   defaultTo?: string
   defaultDate?: string | null
+  /** Opens a transport need as a local transfer tied to a stop. */
+  defaultTransfer?: boolean
 }) {
   const rawStops = useTrip((s) => s.trip?.stops)
   const stops = useMemo(() => sortedStops({ stops: rawStops ?? [] }), [rawStops])
@@ -45,7 +49,7 @@ export function ItemDialog({
   useEffect(() => {
     if (!open) return
     if (item) {
-      setForm({ kind: item.kind, title: item.title, requirements: item.requirements, stopId: item.stopId, startDate: item.startDate, endDate: item.endDate, from: item.from, to: item.to })
+      setForm({ kind: item.kind, title: item.title, requirements: item.requirements, stopId: item.stopId, startDate: item.startDate, endDate: item.endDate, from: item.from, to: item.to, transfer: item.transfer })
       return
     }
     const stop = stops.find((s) => s.id === defaultStopId)
@@ -54,10 +58,11 @@ export function ItemDialog({
       from: defaultFrom ?? '',
       to: defaultTo ?? '',
       startDate: defaultDate ?? null,
+      transfer: defaultKind === 'transport' && defaultTransfer,
       ...(defaultKind === 'stay' && stop ? { startDate: stop.startDate, endDate: stop.endDate } : {})
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, item, defaultKind, defaultStopId, defaultFrom, defaultTo, defaultDate])
+  }, [open, item, defaultKind, defaultStopId, defaultFrom, defaultTo, defaultDate, defaultTransfer])
 
   const set = <K extends keyof ItemInput>(key: K, value: ItemInput[K]): void => setForm((f) => ({ ...f, [key]: value }))
 
@@ -136,6 +141,22 @@ export function ItemDialog({
 
         {transport ? (
           <>
+            <label className="col-span-2 flex items-center gap-2 text-sm text-ink-700">
+              <input type="checkbox" checked={!!form.transfer} onChange={(e) => set('transfer', e.target.checked)} className="size-4 accent-sky-600" />
+              Local transfer within a stop (airport, station, hotel, activities)
+            </label>
+            {form.transfer && stops.length > 0 && (
+              <Field label="Stop" className="col-span-2">
+                <Select value={form.stopId ?? ''} onChange={(e) => pickStop(e.target.value)}>
+                  <option value="">Not tied to a stop</option>
+                  {stops.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
             <Field label="From">
               <Input value={form.from ?? ''} onChange={(e) => set('from', e.target.value)} placeholder="Bengaluru" />
             </Field>

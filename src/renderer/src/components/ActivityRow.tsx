@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight, Compass, Landmark, Leaf, Mountain, ShoppingBag, Ticket, Utensils, Waves, type LucideIcon } from 'lucide-react'
+import { ChevronRight, Compass, Landmark, Leaf, Mountain, Shirt, ShoppingBag, Ticket, Utensils, Waves, type LucideIcon } from 'lucide-react'
 import { formatMoney, optionTotal } from '@shared/domain'
 import type { DayEvent } from '@shared/itinerary'
 import { mealLabel, mealOf, mealTiming } from '@shared/meals'
@@ -101,7 +101,7 @@ export function ActivityRow({ event, date, trip }: { event: DayEvent; date: stri
             <Icon className="size-3.5" />
           </span>
         ) : (
-          <KindIcon kind={item.kind} />
+          <KindIcon kind={item.kind} transfer={item.transfer} />
         )}
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink-900">{o.title}</span>
         {meal && (
@@ -152,6 +152,12 @@ export function ActivityRow({ event, date, trip }: { event: DayEvent; date: stri
               Edit details
             </button>
           </div>
+          {o.highlight && (
+            <div className="flex items-start gap-2 rounded-lg bg-coral-50 px-2.5 py-2 text-coral-700 ring-1 ring-coral-100">
+              <Shirt className="mt-0.5 size-3.5 shrink-0" />
+              <p className="font-medium">{o.highlight}</p>
+            </div>
+          )}
           {prep.length > 0 && (
             <div>
               <p className="font-medium text-ink-700">What to prepare ({prep.length})</p>

@@ -11,7 +11,7 @@ function createWindow(): void {
     minWidth: 1100,
     minHeight: 700,
     show: false,
-    title: 'Wayfinder',
+    title: 'Caddie',
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 18, y: 20 },
     backgroundColor: '#f6f5f2',
@@ -48,7 +48,7 @@ function createWindow(): void {
 if (process.env['WAYFINDER_USER_DATA']) app.setPath('userData', process.env['WAYFINDER_USER_DATA'])
 // Renaming the app must not move existing trips, so keep the original folder.
 else app.setPath('userData', join(app.getPath('appData'), 'my-vacation-assistant'))
-app.setName('Wayfinder')
+app.setName('Caddie')
 
 app.whenReady().then(() => {
   // Packaged builds get their icon from the app bundle; in dev the Dock would show Electron's.

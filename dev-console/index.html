@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Wayfinder · Dev Console</title>
+    <title>Caddie · Dev Console</title>
     <style>
       :root {
         --bg: #0d1418;
@@ -125,7 +125,7 @@
   </head>
   <body>
     <header>
-      <h1><span class="logo">🧭</span><span class="serif">Wayfinder</span> · Dev Console</h1>
+      <h1><span class="logo">🧭</span><span class="serif">Caddie</span> · Dev Console</h1>
       <div class="cwd" id="cwd"></div>
       <div class="status" id="status"></div>
       <div class="hint">
@@ -179,7 +179,7 @@
       function paintStatus(s) {
         const kb = s.dbSize == null ? 'no database yet' : `DB ${(s.dbSize / 1024).toFixed(0)} KB`;
         const pills = [
-          [s.app, s.app ? 'Wayfinder running' : 'Wayfinder stopped'],
+          [s.app, s.app ? 'Caddie running' : 'Caddie stopped'],
           [s.devServer, 'Dev server :5173'],
           [s.proxy, 'AI proxy :6655'],
           [s.ollama, 'Ollama :11434'],

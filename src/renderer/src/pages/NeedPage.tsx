@@ -33,7 +33,7 @@ export default function NeedPage() {
   const mine = useMemo(() => options.filter((o) => o.itemId === itemId), [options, itemId])
   const recs = useRecommendations()
   const scores = useMemo(() => (trip ? scoreOptions(mine.filter((o) => o.status !== 'rejected'), trip) : new Map()), [mine, trip])
-  const siblings = useMemo(() => (trip && item ? sortItemsChrono(items.filter((i) => i.kind === item.kind), options, trip) : []), [items, options, trip, item])
+  const siblings = useMemo(() => (trip && item ? sortItemsChrono(items.filter((i) => i.kind === item.kind), options, trip, items) : []), [items, options, trip, item])
 
   if (!trip) return null
   if (!item)

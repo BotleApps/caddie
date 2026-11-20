@@ -11,6 +11,7 @@ import ItineraryPage from '@/pages/ItineraryPage'
 import NeedPage from '@/pages/NeedPage'
 import MapPage from '@/pages/MapPage'
 import BrowsePage from '@/pages/BrowsePage'
+import PreparePage from '@/pages/PreparePage'
 import { useSettings } from '@/lib/settings'
 import { AskCue } from '@/components/AskCue'
 import { Toaster } from '@/components/Toaster'
@@ -32,6 +33,7 @@ export default function App() {
             <Route path="need/:itemId" element={<NeedPage />} />
             <Route path="budget" element={<BudgetPage />} />
             <Route path="itinerary" element={<ItineraryPage />} />
+            <Route path="prepare" element={<PreparePage />} />
             <Route path="map" element={<MapPage />} />
             <Route path="browse" element={<BrowsePage />} />
           </Route>

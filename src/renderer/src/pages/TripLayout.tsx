@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
+  Archive,
   CalendarDays,
   CalendarRange,
   ChevronRight,
@@ -8,6 +9,7 @@ import {
   FileDown,
   Globe,
   LayoutDashboard,
+  ListChecks,
   Loader2,
   Map as MapIcon,
   Maximize2,
@@ -20,7 +22,7 @@ import {
   Users,
   Wallet
 } from 'lucide-react'
-import { formatDateRange, formatMoney, nightsBetween, optionTotal } from '@shared/domain'
+import { formatDateRange, formatMoney, nightsBetween, optionTotal, travellerCount } from '@shared/domain'
 import type { Item, Trip, TripOption } from '@shared/types'
 import { TopBar } from '@/components/TopBar'
 import { TripDialog } from '@/components/TripDialog'
@@ -40,6 +42,7 @@ const CLASSIC_TABS = [
   { to: 'board', label: 'Board', icon: Columns3 },
   { to: 'compare', label: 'Compare', icon: Scale },
   { to: 'itinerary', label: 'Itinerary', icon: CalendarRange },
+  { to: 'prepare', label: 'Prepare', icon: ListChecks },
   { to: 'map', label: 'Map', icon: MapIcon },
   { to: 'budget', label: 'Budget', icon: Wallet },
   { to: 'browse', label: 'Browse', icon: Globe }
@@ -55,14 +58,14 @@ function useAgentBrowsing(): boolean {
   return active
 }
 
-function useExportPdf(trip: Trip): { exporting: boolean; run: () => Promise<void> } {
+function useExportPdf(trip: Trip): { exporting: boolean; run: (scope?: 'itinerary' | 'everything') => Promise<void> } {
   const [exporting, setExporting] = useState(false)
   return {
     exporting,
-    run: async () => {
+    run: async (scope: 'itinerary' | 'everything' = 'itinerary') => {
       setExporting(true)
       try {
-        await window.api.exportPdf(trip.id)
+        await window.api.exportPdf(trip.id, scope)
       } finally {
         setExporting(false)
       }
@@ -241,11 +244,12 @@ function AiLayout({ trip }: { trip: Trip }) {
       { to: '', label: 'Trip', icon: LayoutDashboard, show: true, end: true },
       { to: 'compare', label: 'Compare', icon: Scale, show: hasCompare },
       { to: 'itinerary', label: 'Itinerary', icon: CalendarRange, show: hasDates },
+      { to: 'prepare', label: 'Prepare', icon: ListChecks, show: items.length > 0 || trip.stops.length > 0 || trip.prepareChecklist.length > 0 || !!trip.summary || trip.passes.length > 0 },
       { to: 'map', label: 'Map', icon: MapIcon, show: options.length > 0 },
       { to: 'budget', label: 'Budget', icon: Wallet, show: options.some((o) => o.selected || o.status === 'booked') },
       { to: 'browse', label: 'Browser', icon: Globe, show: true }
     ].filter((t) => t.show || t.to === here)
-  }, [items, options, trip.startDate, trip.endDate, here])
+  }, [items, options, trip.startDate, trip.endDate, trip.stops, trip.prepareChecklist, trip.summary, trip.passes, here])
 
   // While the assistant works the trip view is locked; when it finishes, go back to where the request came from.
   useEffect(() => {
@@ -383,12 +387,17 @@ function AiLayout({ trip }: { trip: Trip }) {
                 </Button>
               </Tip>
               {hasPackage && (
-                <Tip content="Export itinerary as PDF">
-                  <Button variant="ghost" size="icon" aria-label="Export PDF" disabled={pdf.exporting} onClick={() => void pdf.run()}>
+                <Tip content="Download itinerary PDF">
+                  <Button variant="ghost" size="icon" aria-label="Download itinerary PDF" disabled={pdf.exporting} onClick={() => void pdf.run('itinerary')}>
                     {pdf.exporting ? <Loader2 className="animate-spin" /> : <FileDown />}
                   </Button>
                 </Tip>
               )}
+              <Tip content="Download everything as PDF">
+                <Button variant="ghost" size="icon" aria-label="Download everything PDF" disabled={pdf.exporting} onClick={() => void pdf.run('everything')}>
+                  <Archive />
+                </Button>
+              </Tip>
               <Tip content={view === 'canvas' ? 'Restore split view' : 'Maximize trip view'}>
                 <Button variant="ghost" size="icon" aria-label={view === 'canvas' ? 'Restore trip view' : 'Maximize trip view'} onClick={() => setView(view === 'canvas' ? 'split' : 'canvas')}>
                   {view === 'canvas' ? <Minimize2 /> : <Maximize2 />}
@@ -491,7 +500,7 @@ function ClassicLayout({ trip }: { trip: Trip }) {
             </span>
             <span className="flex items-center gap-1">
               <Users className="size-3.5 text-ocean-600" />
-              {trip.adults + trip.children} traveller{trip.adults + trip.children === 1 ? '' : 's'}
+              {travellerCount(trip)} traveller{travellerCount(trip) === 1 ? '' : 's'}
             </span>
             <span className="flex items-center gap-1.5">
               <Wallet className="size-3.5 text-ocean-600" />
@@ -508,8 +517,11 @@ function ClassicLayout({ trip }: { trip: Trip }) {
             <Button variant="ghost" size="sm" className="ml-auto h-7 text-xs" onClick={() => setTripDialog(true)}>
               <Pencil /> Edit trip
             </Button>
-            <Button variant="outline" size="sm" className="h-7 text-xs" disabled={pdf.exporting} onClick={() => void pdf.run()}>
-              {pdf.exporting ? <Loader2 className="animate-spin" /> : <FileDown />} Export PDF
+            <Button variant="outline" size="sm" className="h-7 text-xs" disabled={pdf.exporting} onClick={() => void pdf.run('itinerary')}>
+              {pdf.exporting ? <Loader2 className="animate-spin" /> : <FileDown />} Itinerary PDF
+            </Button>
+            <Button variant="outline" size="sm" className="h-7 text-xs" disabled={pdf.exporting} onClick={() => void pdf.run('everything')}>
+              <Archive /> Everything PDF
             </Button>
           </div>
           <main className="min-h-0 flex-1 overflow-auto">

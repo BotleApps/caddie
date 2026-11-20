@@ -195,7 +195,7 @@ try {
   await tab('Budget')
   await tab('Itinerary')
   await page.waitForSelector('text=Sun 20 Dec')
-  await page.click('text=Export PDF')
+  await page.click('text=Itinerary PDF')
   checks.pdfClassic = await waitPdf('Jaipur')
 
   // ───────── Phase B: AI-first ─────────
@@ -543,7 +543,7 @@ try {
   await page.waitForTimeout(2500)
   await shot('B8-ai-map')
 
-  await page.click('[aria-label="Export PDF"]')
+  await page.click('[aria-label="Download itinerary PDF"]')
   checks.pdfAi = await waitPdf('Goa beach escape')
 
   // The conversation, with attachments, survives a reload.

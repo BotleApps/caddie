@@ -1,15 +1,15 @@
-// Launches the packaged Wayfinder.app and checks its metadata, that it stays running, and that it creates its database.
+// Launches the packaged Caddie.app and checks its metadata, that it stays running, and that it creates its database.
 // Usage: npm run package && node scripts/check-packaged.mjs
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const bundle = join(process.cwd(), 'release/mac-arm64/Wayfinder.app')
+const bundle = join(process.cwd(), 'release/mac-arm64/Caddie.app')
 const plist = (key) => execFileSync('plutil', ['-extract', key, 'raw', join(bundle, 'Contents/Info.plist')]).toString().trim()
-const data = mkdtempSync(join(tmpdir(), 'wayfinder-pkg-'))
+const data = mkdtempSync(join(tmpdir(), 'caddie-pkg-'))
 
-const child = spawn(join(bundle, 'Contents/MacOS/Wayfinder'), [], { env: { ...process.env, WAYFINDER_USER_DATA: data }, stdio: 'ignore' })
+const child = spawn(join(bundle, 'Contents/MacOS/Caddie'), [], { env: { ...process.env, WAYFINDER_USER_DATA: data }, stdio: 'ignore' })
 let exited = false
 child.on('exit', () => (exited = true))
 await new Promise((r) => setTimeout(r, 6000))
@@ -22,4 +22,4 @@ const result = {
   database: existsSync(join(data, 'wayfinder.db'))
 }
 child.kill()
-console.log(JSON.stringify({ ok: result.name === 'Wayfinder' && result.icon && result.running && result.database, ...result }))
+console.log(JSON.stringify({ ok: result.name === 'Caddie' && result.icon && result.running && result.database, ...result }))

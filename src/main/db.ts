@@ -13,13 +13,15 @@ import type {
   ItemInput,
   MessageRole,
   OptionInput,
+  PrepareItem,
   Settings,
   SettingsInput,
   Stop,
   StopInput,
   Trip,
   TripInput,
-  TripOption
+  TripOption,
+  TripPass
 } from '../shared/types'
 
 /** An attachment as saved: the preview plus any text extracted from it. */
@@ -70,9 +72,9 @@ export function initDb(file: string): void {
 }
 
 // Rows saved before stops, legs and photos existed lack these fields.
-const ITEM_DEFAULTS: Partial<Item> = { stopId: null, startDate: null, endDate: null, from: '', to: '' }
-const OPTION_DEFAULTS: Partial<TripOption> = { mode: null, imageUrl: '', lat: null, lng: null, recommendRank: null, recommendReason: '', edited: [], prepare: '', cancellable: null, cancelBy: null }
-const normTrip = (t: Trip): Trip => ({ ...t, origin: t.origin ?? '', stops: t.stops ?? [], dayNotes: t.dayNotes ?? {}, budgetPlan: t.budgetPlan ?? null })
+const ITEM_DEFAULTS: Partial<Item> = { stopId: null, startDate: null, endDate: null, from: '', to: '', transfer: false }
+const OPTION_DEFAULTS: Partial<TripOption> = { mode: null, imageUrl: '', lat: null, lng: null, recommendRank: null, recommendReason: '', edited: [], prepare: '', highlight: '', deals: [], cancellable: null, cancelBy: null }
+const normTrip = (t: Trip): Trip => ({ ...t, origin: t.origin ?? '', stops: t.stops ?? [], dayNotes: t.dayNotes ?? {}, budgetPlan: t.budgetPlan ?? null, transfers: t.transfers ?? null, infants: t.infants ?? 0, seniors: t.seniors ?? 0, prepareChecklist: t.prepareChecklist ?? [], prepareChecklistAt: t.prepareChecklistAt ?? null, prepareChecklistSig: t.prepareChecklistSig ?? null, summary: t.summary ?? '', summaryAt: t.summaryAt ?? null, summarySig: t.summarySig ?? null, passes: t.passes ?? [], passesAt: t.passesAt ?? null, passesSig: t.passesSig ?? null })
 const normItem = (i: Item): Item => ({ ...ITEM_DEFAULTS, ...i })
 const PHOTO_LIMIT = 6
 /** Keeps up to six photo links, unique; the first is the cover. */
@@ -119,13 +121,25 @@ export function createTrip(input: TripInput, itemSeeds: ItemInput[] = []): Trip 
     endDate: null,
     adults: 2,
     children: 0,
+    infants: 0,
+    seniors: 0,
     tripType: 'Leisure',
     budget: null,
     budgetPlan: null,
+    transfers: null,
     currency: getSettings().defaultCurrency,
     preferences: '',
     dayNotes: {},
     stops: [],
+    prepareChecklist: [],
+    prepareChecklistAt: null,
+    prepareChecklistSig: null,
+    summary: '',
+    summaryAt: null,
+    summarySig: null,
+    passes: [],
+    passesAt: null,
+    passesSig: null,
     ...input,
     weights: { ...DEFAULT_WEIGHTS, ...input.weights },
     id: randomUUID(),
@@ -158,7 +172,37 @@ export function updateTrip(id: string, patch: TripInput): Trip {
   return next
 }
 
-// ---------- stops ----------
+/** Replace the prepare checklist, keeping ticks on items whose text survives the regeneration. */
+export function setPrepareChecklist(tripId: string, items: { text: string; group: string }[], sig: string | null = null): Trip {
+  const current = getTrip(tripId)
+  if (!current) throw new Error(`Trip ${tripId} not found`)
+  const key = (t: string): string => t.trim().toLowerCase()
+  const wasDone = new Set((current.prepareChecklist ?? []).filter((i) => i.done).map((i) => key(i.text)))
+  const checklist: PrepareItem[] = items
+    .filter((i) => i.text?.trim())
+    .map((i) => ({ text: i.text.trim(), group: (i.group || 'General').trim(), done: wasDone.has(key(i.text)) }))
+  return updateTrip(tripId, { prepareChecklist: checklist, prepareChecklistAt: now(), prepareChecklistSig: sig })
+}
+
+/** Store the AI-written trip summary and the leg signature it was built from. */
+export function setTripSummary(tripId: string, summary: string, sig: string | null = null): Trip {
+  return updateTrip(tripId, { summary: summary.trim(), summaryAt: now(), summarySig: sig })
+}
+
+/** Store the destination passes/savings the AI found and the leg signature they were built from. */
+export function setTripPasses(tripId: string, passes: TripPass[], sig: string | null = null): Trip {
+  const clean = passes
+    .filter((p) => p.name?.trim())
+    .map((p) => ({
+      name: String(p.name).trim(),
+      covers: String(p.covers ?? '').trim(),
+      cost: String(p.cost ?? '').trim(),
+      worthFor: String(p.worthFor ?? '').trim(),
+      where: String(p.where ?? '').trim(),
+      validity: String(p.validity ?? '').trim()
+    }))
+  return updateTrip(tripId, { passes: clean, passesAt: now(), passesSig: sig })
+}
 
 export function addStop(tripId: string, input: StopInput): Stop {
   const trip = getTrip(tripId)
@@ -215,6 +259,7 @@ function insertItem(tripId: string, input: ItemInput): Item {
     endDate: null,
     from: '',
     to: '',
+    transfer: false,
     ...input,
     id: randomUUID(),
     tripId,
@@ -287,6 +332,7 @@ export function createOption(input: OptionInput): TripOption {
     endAt: null,
     pros: [],
     cons: [],
+    deals: [],
     notes: '',
     details: {},
     scores: {},
@@ -297,6 +343,7 @@ export function createOption(input: OptionInput): TripOption {
     recommendReason: '',
     edited: [],
     prepare: '',
+    highlight: '',
     cancellable: null,
     cancelBy: null,
     ...input,
@@ -322,7 +369,7 @@ function writeOption(o: TripOption): void {
 }
 
 /** Content fields whose user changes are tracked; status, package pick and AI ranking are not. */
-const TRACKED_FIELDS = ['title', 'provider', 'url', 'price', 'currency', 'priceUnit', 'rating', 'reviewCount', 'location', 'mode', 'imageUrls', 'startAt', 'endAt', 'pros', 'cons', 'notes', 'details', 'scores', 'prepare'] as const
+const TRACKED_FIELDS = ['title', 'provider', 'url', 'price', 'currency', 'priceUnit', 'rating', 'reviewCount', 'location', 'mode', 'imageUrls', 'startAt', 'endAt', 'pros', 'cons', 'deals', 'notes', 'details', 'scores', 'prepare', 'highlight'] as const
 
 /** `by` tells who is changing it: the user (through the UI) or the assistant. */
 export function updateOption(id: string, patch: Partial<OptionInput>, by: 'user' | 'ai' = 'ai'): TripOption {
@@ -495,7 +542,8 @@ export function getSettings(): Settings {
     apiKeySet: readApiKey() !== null,
     aiConfigured: !!getSetting('llmModel'),
     uiMode: (['ai', 'classic'] as const).find((m) => m === getSetting('uiMode')) ?? 'auto',
-    defaultCurrency: getSetting('defaultCurrency') ?? 'INR'
+    defaultCurrency: getSetting('defaultCurrency') ?? 'INR',
+    homeArea: getSetting('homeArea') ?? ''
   }
 }
 
@@ -523,6 +571,7 @@ export function setSettings(input: SettingsInput): Settings {
   if (input.llmModel !== undefined) putSetting('llmModel', input.llmModel.trim())
   if (input.llmMaxTokens !== undefined) putSetting('llmMaxTokens', String(clampTokens(input.llmMaxTokens)))
   if (input.defaultCurrency !== undefined) putSetting('defaultCurrency', input.defaultCurrency)
+  if (input.homeArea !== undefined) putSetting('homeArea', input.homeArea.trim())
   if (input.llmApiKey !== undefined) {
     const key = input.llmApiKey.trim()
     if (!key) putSetting('llmApiKey', null)

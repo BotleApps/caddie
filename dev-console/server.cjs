@@ -2,7 +2,7 @@
 'use strict';
 
 /**
- * Wayfinder dev console — local control panel with a fixed allow-list of commands.
+ * Caddie dev console — local control panel with a fixed allow-list of commands.
  *
  *   npm run console
  *   → http://127.0.0.1:4590/   (or the next free port; override with CONSOLE_PORT)
@@ -37,7 +37,7 @@ const COMMANDS = [
   {
     id: 'dev',
     group: 'App',
-    title: 'Start Wayfinder (dev)',
+    title: 'Start Caddie (dev)',
     badge: 'interactive',
     desc: 'Launches the Electron app with hot reload. Renderer dev server on :5173. Keep it running in a Terminal.',
     display: 'npm run dev',
@@ -55,11 +55,11 @@ const COMMANDS = [
   {
     id: 'stop',
     group: 'App',
-    title: 'Quit Wayfinder',
+    title: 'Quit Caddie',
     badge: 'task',
     desc: 'Stops every Electron process started from this project (dev, preview or test runs).',
     display: 'pkill -f "$WF_ELECTRON"',
-    cmd: sh('if pkill -f "$WF_ELECTRON"; then echo "Stopped Wayfinder."; else echo "Wayfinder was not running."; fi'),
+    cmd: sh('if pkill -f "$WF_ELECTRON"; then echo "Stopped Caddie."; else echo "Caddie was not running."; fi'),
   },
 
   // ---------- Check ----------
@@ -108,16 +108,16 @@ const COMMANDS = [
     group: 'Ship',
     title: 'Install to Applications',
     badge: 'task',
-    desc: 'Builds Wayfinder.app, re-signs it and replaces /Applications/Wayfinder.app. Quit the installed app first. Takes a minute or two.',
+    desc: 'Builds Caddie.app, re-signs it and replaces /Applications/Caddie.app. Quit the installed app first. Takes a minute or two.',
     display: 'npm run install:mac',
     cmd: ['npm', 'run', 'install:mac'],
   },
   {
     id: 'package',
     group: 'Ship',
-    title: 'Build Wayfinder.app',
+    title: 'Build Caddie.app',
     badge: 'task',
-    desc: 'Packages release/mac-arm64/Wayfinder.app without installing it.',
+    desc: 'Packages release/mac-arm64/Caddie.app without installing it.',
     display: 'npm run package',
     cmd: ['npm', 'run', 'package'],
   },
@@ -126,9 +126,9 @@ const COMMANDS = [
     group: 'Ship',
     title: 'Open installed app',
     badge: 'task',
-    desc: 'Launches /Applications/Wayfinder.app like Finder would.',
-    display: 'open -a /Applications/Wayfinder.app',
-    cmd: sh('[ -d /Applications/Wayfinder.app ] && open -a /Applications/Wayfinder.app && echo "Opened Wayfinder." || echo "Not installed yet. Run Install to Applications first."'),
+    desc: 'Launches /Applications/Caddie.app like Finder would.',
+    display: 'open -a /Applications/Caddie.app',
+    cmd: sh('[ -d /Applications/Caddie.app ] && open -a /Applications/Caddie.app && echo "Opened Caddie." || echo "Not installed yet. Run Install to Applications first."'),
   },
   {
     id: 'quit-installed',
@@ -136,8 +136,8 @@ const COMMANDS = [
     title: 'Quit installed app',
     badge: 'task',
     desc: 'Closes the app in /Applications, so it can be updated.',
-    display: 'osascript -e \'tell application "Wayfinder" to quit\'',
-    cmd: sh('if pgrep -f "/Applications/Wayfinder.app/Contents/MacOS" >/dev/null; then osascript -e \'tell application "Wayfinder" to quit\' && echo "Quit Wayfinder."; else echo "Installed Wayfinder is not running."; fi'),
+    display: 'osascript -e \'tell application "Caddie" to quit\'',
+    cmd: sh('if pgrep -f "/Applications/Caddie.app/Contents/MacOS" >/dev/null; then osascript -e \'tell application "Caddie" to quit\' && echo "Quit Caddie."; else echo "Installed Caddie is not running."; fi'),
   },
 
   // ---------- AI endpoints ----------
@@ -222,11 +222,11 @@ const COMMANDS = [
     group: 'Data',
     title: 'Back up trips',
     badge: 'task',
-    desc: 'Consistent SQLite backup of all trips, options and chats into ~/Documents/Wayfinder Backups. Safe while the app runs.',
+    desc: 'Consistent SQLite backup of all trips, options and chats into ~/Documents/Caddie Backups. Safe while the app runs.',
     display: 'sqlite3 wayfinder.db ".backup …"',
     cmd: sh(
       'set -e; [ -f "$WF_DATA/wayfinder.db" ] || { echo "No database yet at $WF_DATA"; exit 1; }; ' +
-        'dest="$HOME/Documents/Wayfinder Backups"; mkdir -p "$dest"; file="$dest/wayfinder-$(date +%Y%m%d-%H%M%S).db"; ' +
+        'dest="$HOME/Documents/Caddie Backups"; mkdir -p "$dest"; file="$dest/wayfinder-$(date +%Y%m%d-%H%M%S).db"; ' +
         'sqlite3 "$WF_DATA/wayfinder.db" ".backup \'$file\'"; echo "Backed up to $file"; ls -lh "$dest" | tail -5'
     ),
   },
@@ -236,10 +236,10 @@ const COMMANDS = [
     title: 'Start fresh (keeps a backup)',
     badge: 'task',
     danger: true,
-    desc: 'Moves wayfinder.db aside as .bak-<timestamp> so the app starts empty. Quit Wayfinder first. Settings and API key are in the same DB.',
+    desc: 'Moves wayfinder.db aside as .bak-<timestamp> so the app starts empty. Quit Caddie first. Settings and API key are in the same DB.',
     display: 'mv wayfinder.db wayfinder.db.bak-<ts>',
     cmd: sh(
-      'if pgrep -f "$WF_ELECTRON" >/dev/null; then echo "Wayfinder is running — quit it first."; exit 1; fi; ' +
+      'if pgrep -f "$WF_ELECTRON" >/dev/null; then echo "Caddie is running — quit it first."; exit 1; fi; ' +
         'ts=$(date +%Y%m%d-%H%M%S); moved=0; for f in wayfinder.db wayfinder.db-wal wayfinder.db-shm; do ' +
         'if [ -f "$WF_DATA/$f" ]; then mv "$WF_DATA/$f" "$WF_DATA/$f.bak-$ts"; echo "Moved $f -> $f.bak-$ts"; moved=1; fi; done; ' +
         '[ $moved = 1 ] || echo "Nothing to reset."'
@@ -251,10 +251,10 @@ const COMMANDS = [
     title: 'Sign out of research browser',
     badge: 'task',
     danger: true,
-    desc: 'Deletes the research browser profile (cookies, logins, cache). Trips are untouched. Quit Wayfinder first.',
+    desc: 'Deletes the research browser profile (cookies, logins, cache). Trips are untouched. Quit Caddie first.',
     display: 'rm -rf "$WF_DATA/Partitions/research"',
     cmd: sh(
-      'if pgrep -f "$WF_ELECTRON" >/dev/null; then echo "Wayfinder is running — quit it first."; exit 1; fi; ' +
+      'if pgrep -f "$WF_ELECTRON" >/dev/null; then echo "Caddie is running — quit it first."; exit 1; fi; ' +
         'if [ -d "$WF_DATA/Partitions/research" ]; then rm -rf "$WF_DATA/Partitions/research"; echo "Research browser profile cleared."; else echo "No research profile found."; fi'
     ),
   },
@@ -420,7 +420,7 @@ server.on('error', (err) => {
 
 server.once('listening', () => {
   const url = `http://${HOST}:${server.address().port}/`;
-  console.log('\n  Wayfinder · Dev Console');
+  console.log('\n  Caddie · Dev Console');
   console.log(`  ${url}`);
   console.log(`  project: ${ROOT}`);
   console.log(`  data:    ${DATA_DIR}`);

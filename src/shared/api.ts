@@ -71,6 +71,6 @@ export interface Api {
     lookup(query: string): Promise<{ lat: number; lng: number } | null>
     locateOptions(optionIds: string[]): Promise<number>
   }
-  exportPdf(tripId: string): Promise<string | null>
+  exportPdf(tripId: string, scope?: 'itinerary' | 'everything'): Promise<string | null>
   onDataChanged(cb: (tripId: string) => void): () => void
 }

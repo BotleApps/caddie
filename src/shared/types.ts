@@ -37,10 +37,16 @@ export interface Trip {
   endDate: string | null
   adults: number
   children: number
+  /** Under ~2; usually travel on a lap and pay little or no fare. */
+  infants: number
+  /** ~60+; relevant for senior discounts, pace and accessibility. */
+  seniors: number
   tripType: string
   budget: number | null
   /** Null until the user (or the assistant, with the user's pick) has set the split. */
   budgetPlan: BudgetPlan | null
+  /** Whether local transfers are planned for this trip. Null until the user has been asked. */
+  transfers: boolean | null
   currency: string
   preferences: string
   weights: ScoreWeights
@@ -48,8 +54,49 @@ export interface Trip {
   dayNotes: Record<string, string>
   /** Where the trip sleeps, in order. Empty for trips planned before stops existed. */
   stops: Stop[]
+  /** Group-wise packing/arrangement checklist, generated from the itinerary. Empty until generated. */
+  prepareChecklist: PrepareItem[]
+  /** When the checklist was last generated (ISO), null if never. */
+  prepareChecklistAt: string | null
+  /** Signature of the shortlisted/chosen legs the checklist was built from; drives the "outdated" hint. */
+  prepareChecklistSig: string | null
+  /** AI-written trip overview (what it looks like, points to note, what not to miss). Empty until generated. */
+  summary: string
+  /** When the summary was last generated (ISO), null if never. */
+  summaryAt: string | null
+  /** Signature of the shortlisted/chosen legs the summary was built from; drives the "outdated" hint. */
+  summarySig: string | null
+  /** Destination passes and trip-wide savings the AI found (city pass, day pass, family/senior discounts). Empty until generated. */
+  passes: TripPass[]
+  /** When passes were last generated (ISO), null if never. */
+  passesAt: string | null
+  /** Signature of the shortlisted/chosen legs passes were built from; drives the "outdated" hint. */
+  passesSig: string | null
   createdAt: string
   updatedAt: string
+}
+
+/** A destination pass or trip-wide saving (not tied to one option). */
+export interface TripPass {
+  name: string
+  /** What it includes. */
+  covers: string
+  /** Cost as free text incl. currency, or "Free". */
+  cost: string
+  /** Who it pays off for, e.g. "families, 3+ attractions/day". */
+  worthFor: string
+  /** Where/how to buy. */
+  where: string
+  /** Validity window or booking deadline; empty when none. */
+  validity: string
+}
+
+/** One line of the trip-wide prepare checklist. */
+export interface PrepareItem {
+  text: string
+  /** Section label, e.g. "Documents", "Clothing", "Things to arrange". */
+  group: string
+  done: boolean
 }
 
 export interface Item {
@@ -67,6 +114,8 @@ export interface Item {
   /** Transport legs: where from and to. */
   from: string
   to: string
+  /** A local point-to-point transfer (home to airport, airport to hotel, hotel to sights). Shown as its own category. */
+  transfer: boolean
   createdAt: string
 }
 
@@ -97,6 +146,8 @@ export interface TripOption {
   endAt: string | null
   pros: string[]
   cons: string[]
+  /** Offers, discounts or combo deals found while researching this option. */
+  deals: string[]
   notes: string
   details: Record<string, string>
   scores: Partial<Record<CriterionKey, number>>
@@ -111,6 +162,8 @@ export interface TripOption {
   recommendReason: string
   /** What to bring or prepare, one item per line. */
   prepare: string
+  /** Activities: a short "before you go" note (attire, a must-bring, an entry rule). One line. */
+  highlight: string
   /** Set when booked: whether it can be cancelled (null = unknown). */
   cancellable: boolean | null
   /** Set when booked: last date it can be cancelled, YYYY-MM-DD. */
@@ -222,6 +275,8 @@ export interface Settings {
   aiConfigured: boolean
   uiMode: UiMode
   defaultCurrency: string
+  /** Home address or area, reused as the start of home transfers on every trip. Empty when unknown. */
+  homeArea: string
 }
 
 export interface SettingsInput {
@@ -233,6 +288,7 @@ export interface SettingsInput {
   /** Empty string clears the key; undefined keeps it. */
   llmApiKey?: string
   defaultCurrency?: string
+  homeArea?: string
 }
 
 export type ChatEvent =

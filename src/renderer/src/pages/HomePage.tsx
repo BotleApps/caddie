@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, ArrowUp, CalendarDays, FileText, Loader2, MapPin, Paperclip, PenLine, Plus, Sparkles, Trash2, Users, X } from 'lucide-react'
-import { formatDateRange, formatMoney } from '@shared/domain'
+import { formatDateRange, formatMoney, travellerCount } from '@shared/domain'
 import type { AttachmentInput, ModelInfo, Trip } from '@shared/types'
 import { TopBar } from '@/components/TopBar'
 import { TripDialog } from '@/components/TripDialog'
@@ -163,7 +163,7 @@ function TripGrid({ trips, remove }: { trips: Trip[] | null; remove: (t: Trip) =
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-2">
                 <Users className="size-4 text-ink-400" />
-                {trip.adults + trip.children} traveller{trip.adults + trip.children === 1 ? '' : 's'}
+                {travellerCount(trip)} traveller{travellerCount(trip) === 1 ? '' : 's'}
               </span>
               {trip.budget != null && <span className="font-medium text-ink-900">{formatMoney(trip.budget, trip.currency)}</span>}
             </div>

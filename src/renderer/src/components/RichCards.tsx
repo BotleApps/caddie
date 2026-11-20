@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowRight, BedDouble, Bus, CheckCircle2, Car, Clock, Compass, ExternalLink, MapPin, Plane, Ship, Star, TrainFront, type LucideIcon } from 'lucide-react'
+import { ArrowRight, BedDouble, Bus, CheckCircle2, Car, Clock, Compass, ExternalLink, MapPin, Plane, Ship, Star, Tag, TrainFront, type LucideIcon } from 'lucide-react'
 import { formatMoney, nightsBetween, optionTotal, partyLabel, priceBasis } from '@shared/domain'
 import type { Item, Trip, TripOption } from '@shared/types'
 import { cn } from '@/lib/utils'
@@ -188,6 +188,17 @@ function ChooseStar({ option, light }: { option: TripOption; light?: boolean }) 
   )
 }
 
+/** A compact "N offers" chip for cards; shows the first deal's text on hover. */
+export function DealBadge({ deals, className }: { deals: string[]; className?: string }) {
+  if (!deals.length) return null
+  const label = deals.length === 1 ? '1 offer' : `${deals.length} offers`
+  return (
+    <span title={deals.join('\n')} className={cn('inline-flex items-center gap-1 rounded-full bg-sun-50 px-2 py-0.5 text-[11px] font-semibold text-sun-600 ring-1 ring-sun-100', className)}>
+      <Tag className="size-3" /> {label}
+    </span>
+  )
+}
+
 const shell = (option: TripOption, recommended = false): string =>
   cn(
     'group relative cursor-pointer overflow-hidden rounded-3xl bg-white text-left shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-lift',
@@ -236,6 +247,7 @@ export function StayCard({ option, item, trip, onOpen }: { option: TripOption; i
         {option.details.Stars && (
           <p className="mt-1 text-xs font-medium text-ink-700">{starClass(option.details.Stars)}</p>
         )}
+        {option.deals.length > 0 && <div className="mt-1.5"><DealBadge deals={option.deals} /></div>}
         {(cin || cout) && (
           <div className="mt-2.5 flex items-stretch gap-1.5 text-xs">
             <div className="flex-1 rounded-xl bg-sand-100 px-2.5 py-1.5">
@@ -326,6 +338,7 @@ export function TransportCard({ option, item, trip, onOpen }: { option: TripOpti
       <div className="flex items-center gap-1.5 border-t border-sand-200 px-4 py-2.5">
         {rec && <RecommendedBadge rec={rec} />}
         <StatusPill option={option} />
+        <DealBadge deals={option.deals} />
         <SourceBadge option={option} compact />
         <div className="ml-auto">
           <PackageToggle option={option} />
@@ -373,6 +386,7 @@ export function ActivityCard({ option, item, trip, onOpen }: { option: TripOptio
         </p>
         <div className="mt-2.5 flex items-end justify-between gap-2">
           <PriceLine option={option} trip={trip} total={total} />
+          <DealBadge deals={option.deals} />
         </div>
       </div>
     </div>

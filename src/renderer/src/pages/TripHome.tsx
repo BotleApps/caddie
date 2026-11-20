@@ -5,6 +5,7 @@ import {
   ArrowDown,
   ArrowRight,
   BedDouble,
+  Car,
   CalendarDays,
   CheckCircle2,
   ChevronDown,
@@ -23,12 +24,12 @@ import {
   Wallet,
   type LucideIcon
 } from 'lucide-react'
-import { formatMoney, findPrompt, nightsBetween, optionTotal } from '@shared/domain'
+import { formatMoney, findPrompt, nightsBetween, optionTotal, partyLabel } from '@shared/domain'
 import { formatDay } from '@shared/itinerary'
-import { itemDate, sortItemsChrono, summarizePackage, type MissingSlot, type PackageSection } from '@shared/package'
+import { itemMoment, sortItemsChrono, summarizePackage, type MissingSlot, type PackageSection } from '@shared/package'
 import { classifyTransport, planIssues, sortedStops, stopNights } from '@shared/route'
 import type { Item, ItemKind, Stop } from '@shared/types'
-import { useMode } from '@/lib/settings'
+import { useMode, useSettings } from '@/lib/settings'
 import { useTrip, useUi } from '@/lib/store'
 import { ItemDialog } from '@/components/ItemDialog'
 import { KindIcon } from '@/components/kind'
@@ -68,7 +69,59 @@ interface Ctx {
 }
 
 /** One need (a stay, a leg, an activity) with its option cards laid out as a row. */
+/** One-line row for a planned transfer. */
+function TransferRow({ item, ctx }: { item: Item; ctx: Ctx }) {
+  const { trip, options } = useTrip()
+  const ref = useRef<HTMLDivElement>(null)
+  const focused = useUi((s) => s.focusIds.includes(item.id))
+  const scrollTo = useUi((s) => s.focusIds[0] === item.id)
+  useEffect(() => {
+    if (scrollTo) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [scrollTo])
+  if (!trip) return null
+  const pick = options.find((o) => o.itemId === item.id && (o.selected || o.status === 'booked'))
+  const timed = pick?.startAt && pick.startAt.length > 10 ? pick.startAt : null
+  const when = timed ? `${short(timed.slice(0, 10))} · ${timed.slice(11, 16)}` : item.startDate ? short(item.startDate) : ''
+  return (
+    <div ref={ref} data-section-id={item.id} className={cn('flex items-center gap-2 rounded-xl bg-sky-50 px-3 py-2 text-sm', focused && 'animate-section-flash')}>
+      <Car className="size-3.5 shrink-0 text-sky-700" />
+      <button className="min-w-0 truncate text-left font-medium text-sky-900 hover:underline" onClick={() => ctx.editItem(item)}>
+        {item.title}
+      </button>
+      {when && <span className="shrink-0 text-xs text-sky-700/70">{when}</span>}
+      {pick && <span className="ml-auto shrink-0 text-xs font-medium text-ocean-700">{formatMoney(optionTotal(pick, trip), pick.currency)}</span>}
+    </div>
+  )
+}
+
+/** Compact dashed row for a transfer that is not planned yet. */
+function TransferGap({ slot, ctx, onAdd }: { slot: MissingSlot; ctx: Ctx; onAdd: () => void }) {
+  return (
+    <div className="flex items-center gap-2 rounded-xl border border-dashed border-sky-500/50 px-3 py-2 text-sm">
+      <Car className="size-3.5 shrink-0 text-sky-700" />
+      <span className="min-w-0 truncate font-medium text-sky-900">{slot.label}</span>
+      {slot.date && <span className="shrink-0 text-xs text-sky-700/70">{short(slot.date)}</span>}
+      <span className="shrink-0 text-xs font-medium text-coral-600">Not planned</span>
+      <div className="ml-auto flex shrink-0 gap-1">
+        {ctx.ai && (
+          <button onClick={() => ctx.ask(slot.ask)} className="flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-ink-900 shadow-card">
+            <Sparkles className="size-3 text-coral-500" /> Plan
+          </button>
+        )}
+        <button onClick={onAdd} className="flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-xs font-medium text-ink-700 shadow-card">
+          <Plus className="size-3" /> Add
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function Need({ item, ctx, label }: { item: Item; ctx: Ctx; label?: string }) {
+  if (item.transfer) return <TransferRow item={item} ctx={ctx} />
+  return <NeedCard item={item} ctx={ctx} label={label} />
+}
+
+function NeedCard({ item, ctx, label }: { item: Item; ctx: Ctx; label?: string }) {
   const { trip, options } = useTrip()
   const recs = useRecommendations()
   const ref = useRef<HTMLDivElement>(null)
@@ -174,6 +227,72 @@ function Need({ item, ctx, label }: { item: Item; ctx: Ctx; label?: string }) {
   )
 }
 
+/** Header control: point-to-point transfers on or off for this trip, plus the home area they start from. */
+function TransferControl({ tripId, transfers }: { tripId: string; transfers: boolean | null }) {
+  const homeArea = useSettings((s) => s.settings?.homeArea ?? '')
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState('')
+  const on = transfers === true
+  const setTransfers = async (next: boolean): Promise<void> => {
+    await window.api.trips.update(tripId, { transfers: next })
+    await useTrip.getState().refresh()
+    if (next && !homeArea) {
+      setDraft('')
+      setEditing(true)
+    }
+  }
+  const saveHome = async (): Promise<void> => {
+    await useSettings.getState().update({ homeArea: draft.trim() })
+    setEditing(false)
+  }
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <button
+        onClick={() => void setTransfers(!on)}
+        aria-pressed={on}
+        className={cn(
+          'flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium transition [&_svg]:size-4',
+          on ? 'bg-sky-100 text-sky-800 hover:bg-sky-200' : 'border border-dashed border-sky-300 text-sky-700 hover:border-sky-600'
+        )}
+      >
+        <Car /> {on ? 'Transfers on' : 'Plan point-to-point transfers'}
+      </button>
+      {on && !editing && (
+        <button
+          onClick={() => {
+            setDraft(homeArea)
+            setEditing(true)
+          }}
+          className="text-xs text-ink-500 hover:text-ink-900 hover:underline"
+        >
+          {homeArea ? `From ${homeArea}` : 'Set your home area'}
+        </button>
+      )}
+      {on && editing && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void saveHome()
+          }}
+          className="flex items-center gap-1.5"
+        >
+          <input
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Home address or area"
+            aria-label="Home address or area"
+            className="rounded-full border border-sand-300 bg-white px-3 py-1 text-sm outline-none focus:border-ink-900"
+          />
+          <button type="submit" className="rounded-full bg-ink-900 px-3 py-1 text-xs font-semibold text-white">
+            Save
+          </button>
+        </form>
+      )}
+    </div>
+  )
+}
+
 function Rail({ icon: Icon, children, tone = 'ink' }: { icon: LucideIcon; children?: ReactNode; tone?: 'ink' | 'ocean' | 'sky' }) {
   return (
     <span
@@ -187,7 +306,27 @@ function Rail({ icon: Icon, children, tone = 'ink' }: { icon: LucideIcon; childr
   )
 }
 
-function LegBlock({ title, subtitle, items, ctx, icon, onAdd, askPrompt }: { title: string; subtitle?: string; items: Item[]; ctx: Ctx; icon: LucideIcon; onAdd: () => void; askPrompt: string }) {
+function LegBlock({
+  title,
+  subtitle,
+  items,
+  ctx,
+  icon,
+  onAdd,
+  askPrompt,
+  gaps = [],
+  onAddGap
+}: {
+  title: string
+  subtitle?: string
+  items: Item[]
+  ctx: Ctx
+  icon: LucideIcon
+  onAdd: () => void
+  askPrompt: string
+  gaps?: MissingSlot[]
+  onAddGap?: (slot: MissingSlot) => void
+}) {
   return (
     <div className="relative pl-14">
       <Rail icon={icon} tone="sky" />
@@ -206,18 +345,32 @@ function LegBlock({ title, subtitle, items, ctx, icon, onAdd, askPrompt }: { tit
             </button>
           </div>
         </div>
-        {items.length === 0 ? (
+        {items.length === 0 && gaps.length === 0 ? (
           <p className="mt-2 text-sm text-ink-400">Nothing planned for this leg yet.</p>
         ) : (
           <div className="mt-4 space-y-4">
-            {items.map((it) => (
-              <Need key={it.id} item={it} ctx={ctx} />
-            ))}
+            {[
+              ...items.map((it) => ({ phase: it.transfer ? legPhase(it.from, it.to) : 1, node: <Need key={it.id} item={it} ctx={ctx} /> })),
+              ...gaps.map((g) => ({ phase: legPhase(g.from, g.to), node: <MissingCard key={`gap-${g.label}`} slot={g} kind="transport" ctx={ctx} onAdd={() => onAddGap?.(g)} /> }))
+            ]
+              .sort((a, b) => a.phase - b.phase)
+              .map((e) => e.node)}
           </div>
         )}
       </div>
     </div>
   )
+}
+
+const AIRPORT_PLACE = /airport|station|terminal/i
+
+/** 0 for a transfer to the airport, 2 for one from it, 1 for everything else. */
+function legPhase(from?: string | null, to?: string | null): number {
+  const toAirport = AIRPORT_PLACE.test(to ?? '')
+  const fromAirport = AIRPORT_PLACE.test(from ?? '')
+  if (toAirport && !fromAirport) return 0
+  if (fromAirport && !toAirport) return 2
+  return 1
 }
 
 type View = 'route' | 'travel' | 'stays' | 'activities'
@@ -229,6 +382,7 @@ const VIEW_TEXT: Record<Exclude<View, 'route'>, { title: string; hint: string; p
 }
 
 function MissingCard({ slot, kind, ctx, onAdd }: { slot: MissingSlot; kind: ItemKind; ctx: Ctx; onAdd: () => void }) {
+  if (slot.transfer) return <TransferGap slot={slot} ctx={ctx} onAdd={onAdd} />
   return (
     <div className="rounded-3xl border border-dashed border-coral-500/50 bg-coral-50/50 p-5">
       <div className="flex flex-wrap items-center gap-2.5">
@@ -258,11 +412,11 @@ function KindView({ view, section, ctx, onAdd }: { view: Exclude<View, 'route'>;
   if (!trip) return null
   const kind = VIEW_KIND[view]
   const text = VIEW_TEXT[view]
-  const needs = sortItemsChrono(items.filter((i) => i.kind === kind), options, trip)
+  const needs = sortItemsChrono(items.filter((i) => i.kind === kind), options, trip, items)
   const comparable = needs.filter((i) => options.some((o) => o.itemId === i.id && o.status !== 'rejected')).length
   const FAR = '9999-12-31'
   const entries = [
-    ...needs.map((item) => ({ key: itemDate(item, options, trip) || FAR, item, slot: undefined as MissingSlot | undefined })),
+    ...needs.map((item) => ({ key: itemMoment(item, options, items, trip) || FAR, item, slot: undefined as MissingSlot | undefined })),
     ...section.lines.filter((l) => l.missing).map((l) => ({ key: l.missing!.date || FAR, item: undefined as Item | undefined, slot: l.missing }))
   ].sort((a, b) => a.key.localeCompare(b.key))
   const collapsed = view === 'activities' && entries.length > 1 && !showAll
@@ -297,6 +451,7 @@ function KindView({ view, section, ctx, onAdd }: { view: Exclude<View, 'route'>;
           </Link>
         )}
       </div>
+      {view === 'travel' && <TransferControl tripId={trip.id} transfers={trip.transfers ?? null} />}
       {entries.length === 0 && <p className="rounded-3xl border border-dashed border-sand-300 px-6 py-10 text-center text-sm text-ink-500">Nothing here yet.</p>}
       {(collapsed ? entries.slice(0, 1) : entries).map(renderEntry)}
       {collapsed && (
@@ -326,7 +481,7 @@ export default function TripHome() {
   const { trip, items, options } = useTrip()
   const { askAssistant, newOption, editOption, setTripDialog } = useUi()
   const { ai } = useMode()
-  const [itemDialog, setItemDialog] = useState<{ item?: Item; kind?: ItemKind; stopId?: string | null; from?: string; to?: string; date?: string | null } | null>(null)
+  const [itemDialog, setItemDialog] = useState<{ item?: Item; kind?: ItemKind; stopId?: string | null; from?: string; to?: string; date?: string | null; transfer?: boolean } | null>(null)
   const [stopDialog, setStopDialog] = useState<{ stop?: Stop } | null>(null)
   const [allChecks, setAllChecks] = useState(false)
   const [params, setParams] = useSearchParams()
@@ -335,7 +490,11 @@ export default function TripHome() {
   const view: View = (['travel', 'stays', 'activities'] as const).find((v) => v === params.get('view')) ?? 'route'
   const summary = summarizePackage(trip, items, options)
   const sectionFor = (v: Exclude<View, 'route'>): PackageSection => summary.sections.find((s) => s.kind === VIEW_KIND[v])!
-  const addMissing = (kind: ItemKind, slot?: MissingSlot): void => setItemDialog({ kind, from: slot?.from, to: slot?.to, date: slot?.date, stopId: slot?.stopId ?? null })
+  const addMissing = (kind: ItemKind, slot?: MissingSlot): void =>
+    setItemDialog({ kind, from: slot?.from, to: slot?.to, date: slot?.date, stopId: slot?.stopId ?? null, transfer: slot?.transfer ?? false })
+  /** Transfer slots the package still lacks, by where they sit in the trip. */
+  const transferGaps = (place: 'arrival' | 'departure' | 'stop'): MissingSlot[] =>
+    summary.sections.find((s) => s.kind === 'transport')!.lines.flatMap((l) => (l.missing?.transfer && l.missing.place === place ? [l.missing] : []))
   const stops = sortedStops(trip)
   const legs = classifyTransport(trip, items, options)
   const issues = planIssues(trip, items, options)
@@ -371,7 +530,7 @@ export default function TripHome() {
             empty="Add dates"
             onClick={() => setTripDialog(true)}
           />
-          <Pill icon={Users} value={`${trip.adults} adult${trip.adults === 1 ? '' : 's'}${trip.children ? `, ${trip.children} child${trip.children === 1 ? '' : 'ren'}` : ''}`} empty="" onClick={() => setTripDialog(true)} />
+          <Pill icon={Users} value={partyLabel(trip)} empty="" onClick={() => setTripDialog(true)} />
           <Pill icon={Wallet} value={trip.budget != null ? `${formatMoney(trip.budget, trip.currency)} budget` : undefined} empty="Add budget" onClick={() => setTripDialog(true)} />
           {trip.preferences.trim() && <Pill icon={Sparkles} value={trip.preferences.length > 48 ? `${trip.preferences.slice(0, 48)}…` : trip.preferences} empty="" onClick={() => setTripDialog(true)} />}
         </div>
@@ -446,11 +605,13 @@ export default function TripHome() {
           <LegBlock
             title={`Getting to ${first.name}`}
             subtitle={first.startDate ? formatDay(first.startDate) : undefined}
-            items={legs.arrival}
+            items={sortItemsChrono(legs.arrival, options, trip, items)}
             ctx={ctx}
             icon={Plane}
             onAdd={() => setItemDialog({ kind: 'transport', to: first.name, date: first.startDate })}
             askPrompt={`Find ways to get to ${first.name}.`}
+            gaps={transferGaps('arrival')}
+            onAddGap={(g) => addMissing('transport', g)}
           />
 
           {stops.map((stop, idx) => {
@@ -458,6 +619,8 @@ export default function TripHome() {
             const owned = stopItems(stop.id)
             const stays = owned.filter((i) => i.kind === 'stay')
             const acts = owned.filter((i) => i.kind === 'activity')
+            const localTransfers = owned.filter((i) => i.kind === 'transport' && i.transfer)
+            const localGaps = transferGaps('stop').filter((g) => g.stopId === stop.id)
             const between = legs.between.find((l) => l.to.id === stop.id)
             return (
               <div key={stop.id} className="space-y-6">
@@ -465,7 +628,7 @@ export default function TripHome() {
                   <LegBlock
                     title={`${between.from.name} → ${stop.name}`}
                     subtitle={stop.startDate ? `Moving day · ${formatDay(stop.startDate)}` : 'Transfer'}
-                    items={between.items}
+                    items={sortItemsChrono(between.items, options, trip, items)}
                     ctx={ctx}
                     icon={ArrowDown}
                     onAdd={() => setItemDialog({ kind: 'transport', from: between.from.name, to: stop.name, date: stop.startDate })}
@@ -500,6 +663,17 @@ export default function TripHome() {
                       </div>
                     </div>
                     <div className="space-y-6 px-7 py-6">
+                      {(localTransfers.length > 0 || localGaps.length > 0) && (
+                        <div className="space-y-4">
+                          <p className="text-xs font-semibold tracking-wide text-sky-700 uppercase">Getting around</p>
+                          {localTransfers.map((it) => (
+                            <Need key={it.id} item={it} ctx={ctx} />
+                          ))}
+                          {localGaps.map((g) => (
+                            <MissingCard key={`gap-${g.label}`} slot={g} kind="transport" ctx={ctx} onAdd={() => addMissing('transport', g)} />
+                          ))}
+                        </div>
+                      )}
                       {stays.length === 0 && (
                         <button
                           onClick={() => setItemDialog({ kind: 'stay', stopId: stop.id })}
@@ -518,6 +692,11 @@ export default function TripHome() {
                         {stays.length > 0 && (
                           <button onClick={() => setItemDialog({ kind: 'stay', stopId: stop.id })} className="flex items-center gap-1.5 rounded-full bg-sand-100 px-3 py-1.5 text-xs font-medium text-ink-700 transition hover:bg-sand-200">
                             <Plus className="size-3.5" /> Another stay
+                          </button>
+                        )}
+                        {trip.transfers === true && (
+                          <button onClick={() => setItemDialog({ kind: 'transport', stopId: stop.id, transfer: true })} className="flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-800 transition hover:bg-sky-100">
+                            <Car className="size-3.5" /> Add transfer
                           </button>
                         )}
                         <button onClick={() => setItemDialog({ kind: 'activity', stopId: stop.id })} className="flex items-center gap-1.5 rounded-full bg-sand-100 px-3 py-1.5 text-xs font-medium text-ink-700 transition hover:bg-sand-200">
@@ -539,11 +718,13 @@ export default function TripHome() {
           <LegBlock
             title={`Heading home from ${last.name}`}
             subtitle={last.endDate ? formatDay(last.endDate) : undefined}
-            items={legs.departure}
+            items={sortItemsChrono(legs.departure, options, trip, items)}
             ctx={ctx}
             icon={Home}
             onAdd={() => setItemDialog({ kind: 'transport', from: last.name, date: last.endDate })}
             askPrompt={`Find ways to get home from ${last.name}.`}
+            gaps={transferGaps('departure')}
+            onAddGap={(g) => addMissing('transport', g)}
           />
         </section>
       ) : (
@@ -598,6 +779,7 @@ export default function TripHome() {
         item={itemDialog?.item}
         defaultKind={itemDialog?.kind}
         defaultStopId={itemDialog?.stopId}
+        defaultTransfer={itemDialog?.transfer}
         defaultFrom={itemDialog?.from}
         defaultTo={itemDialog?.to}
         defaultDate={itemDialog?.date}

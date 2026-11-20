@@ -62,7 +62,7 @@ const api: Api = {
     lookup: (query) => invoke('geo:lookup', query),
     locateOptions: (ids) => invoke('geo:locateOptions', ids)
   },
-  exportPdf: (tripId) => invoke('export:pdf', tripId),
+  exportPdf: (tripId, scope) => invoke('export:pdf', tripId, scope),
   onDataChanged: (cb) => subscribe<string>('data:changed', cb)
 }
 

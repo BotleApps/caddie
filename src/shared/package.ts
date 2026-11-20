@@ -1,5 +1,6 @@
 import { nightsBetween, optionTotal } from './domain'
 import { chosenOption, classifyTransport, sortedStops, stopNights } from './route'
+import { AIRPORT_RUN_MIN, CHECK_IN_MIN, CLEARANCE_MIN, MOVE_BUFFER_MIN, airportDirection, clockMinutes, clockString, flightsOf, hasTime } from './timing'
 import type { Item, ItemKind, Stop, Trip, TripOption } from './types'
 
 export type LineStatus = 'booked' | 'chosen' | 'shortlisted' | 'open' | 'missing'
@@ -10,8 +11,12 @@ export interface MissingSlot {
   from?: string
   to?: string
   date?: string | null
-  /** The stop a missing stay belongs to. */
+  /** The stop a missing stay or local transfer belongs to. */
   stopId?: string
+  /** Where in the trip the slot sits: arrival, departure, or local to a stop. */
+  place?: 'arrival' | 'departure' | 'stop'
+  /** Missing slot is a local transfer (sets the transfer flag when added). */
+  transfer?: boolean
   /** What to ask the assistant to fill it. */
   ask: string
 }
@@ -47,7 +52,8 @@ export interface PackageSummary {
   shortlisted: number
 }
 
-const RETURN_WORDS = /\b(return|back|home)\b/i
+/** Words that mark a leg as the way home. "Home to airport" is an outbound leg, so only "to home" counts. */
+const RETURN_WORDS = /\b(return|back)\b|\bto (my )?home\b/i
 const FAR_FUTURE = '9999-12-31'
 
 /** Best known day for a need: the chosen option's day, then the need's own, then its stop's, then any option's. */
@@ -65,9 +71,45 @@ export function itemDate(item: Item, options: TripOption[], trip: Pick<Trip, 'st
   return FAR_FUTURE
 }
 
-export function sortItemsChrono(items: Item[], options: TripOption[], trip: Pick<Trip, 'stops' | 'startDate' | 'endDate'>): Item[] {
+/**
+ * Sort key for a need as YYYY-MM-DD or YYYY-MM-DDTHH:MM.
+ * A timed option wins. An airport transfer is timed from its flight (leave-by for departures, landing plus clearance for arrivals).
+ * A move at a stop waits for that day's breakfast plus a buffer. Anything else sorts by its day.
+ * `all` is every need, so transfers can find their flights and breakfasts even when only a subset is being sorted.
+ */
+export function itemMoment(item: Item, options: TripOption[], all: Item[], trip: Pick<Trip, 'stops' | 'startDate' | 'endDate'>): string {
+  const pick = chosenOption(options, item.id)
+  if (pick?.startAt && hasTime(pick.startAt)) return pick.startAt.slice(0, 16)
+  const day = itemDate(item, options, trip)
+  if (item.kind !== 'transport' || !item.transfer || day === FAR_FUTURE || day === '0000-01-01') return day
+  const dayStart = clockMinutes(day)
+  const flights = flightsOf(all, options)
+  const direction = airportDirection(item)
+  if (direction === 'to') {
+    const next = flights
+      .filter((f) => f.start !== null && f.start >= dayStart)
+      .sort((a, b) => (a.start ?? 0) - (b.start ?? 0))[0]
+    if (next) return clockString((next.start ?? 0) - CHECK_IN_MIN[next.international ? 'international' : 'domestic'] - AIRPORT_RUN_MIN)
+  } else if (direction === 'from') {
+    const landed = flights
+      .filter((f) => f.end !== null && f.end < dayStart + 24 * 60)
+      .sort((a, b) => (a.end ?? 0) - (b.end ?? 0))
+      .at(-1)
+    if (landed) return clockString((landed.end ?? 0) + CLEARANCE_MIN[landed.international ? 'international' : 'domestic'])
+  } else if (item.stopId) {
+    const ends = all
+      .filter((i) => i.kind === 'activity' && i.stopId === item.stopId && /breakfast/i.test(i.title) && itemDate(i, options, trip) === day)
+      .map((b) => chosenOption(options, b.id))
+      .filter((p): p is TripOption => !!p && hasTime(p.startAt))
+      .map((p) => (hasTime(p.endAt) ? clockMinutes(p.endAt!) : clockMinutes(p.startAt!) + 90))
+    if (ends.length) return clockString(Math.max(...ends) + MOVE_BUFFER_MIN)
+  }
+  return day
+}
+
+export function sortItemsChrono(items: Item[], options: TripOption[], trip: Pick<Trip, 'stops' | 'startDate' | 'endDate'>, all: Item[] = items): Item[] {
   return items
-    .map((item) => ({ item, key: itemDate(item, options, trip) }))
+    .map((item) => ({ item, key: itemMoment(item, options, all, trip) }))
     .sort((a, b) => a.key.localeCompare(b.key) || a.item.createdAt.localeCompare(b.item.createdAt))
     .map((x) => x.item)
 }
@@ -90,6 +132,52 @@ function finish(section: Omit<PackageSection, 'pct' | 'total' | 'booked'>, trip:
     booked: section.lines.filter((l) => l.status === 'booked').length,
     pct: section.expected > 0 ? Math.min(100, Math.round((section.done / section.expected) * 100)) : 0
   }
+}
+
+const sameName = (a: string | null | undefined, b: string): boolean => !!a && a.trim().toLowerCase() === b.trim().toLowerCase()
+
+/**
+ * Local transfers the trip should have when transfers are on: home to airport and airport to the first stop on arrival,
+ * the last stop to airport and airport to home on departure, and getting around each stop that has activities.
+ */
+export function missingTransfers(trip: Trip, items: Item[], options: TripOption[] = []): MissingSlot[] {
+  if (trip.transfers !== true) return []
+  const stops = sortedStops(trip)
+  if (!stops.length) return []
+  const first = stops[0]
+  const last = stops[stops.length - 1]
+  const isStop = (place: string | null | undefined): boolean => stops.some((s) => sameName(place, s.name))
+  const stopIds = new Set(stops.map((s) => s.id))
+  const sides = items.filter((i) => i.kind === 'transport' && i.transfer && !(i.stopId && stopIds.has(i.stopId)))
+  const arrival: Item[] = []
+  const departure: Item[] = []
+  for (const t of sides) {
+    if (sameName(t.to, first.name)) arrival.push(t)
+    else if (sameName(t.from, last.name)) departure.push(t)
+    else if (isStop(t.from) || isStop(t.to)) continue
+    else if ((t.startDate ?? itemDate(t, options, trip)) >= (last.endDate ?? FAR_FUTURE)) departure.push(t)
+    else arrival.push(t)
+  }
+  const slots: MissingSlot[] = []
+  const arrivalFromHome = arrival.some((t) => !sameName(t.to, first.name))
+  const arrivalToStop = arrival.some((t) => sameName(t.to, first.name))
+  const departureFromStop = departure.some((t) => sameName(t.from, last.name))
+  const departureToHome = departure.some((t) => !sameName(t.from, last.name))
+  if (!arrivalFromHome)
+    slots.push({ label: 'Home \u2192 Airport', to: 'Airport', date: first.startDate, place: 'arrival', transfer: true, ask: 'Plan the transfer from home to the airport for the arrival.' })
+  if (!arrivalToStop)
+    slots.push({ label: `Airport \u2192 ${first.name}`, from: 'Airport', to: first.name, date: first.startDate, place: 'arrival', transfer: true, ask: `Plan the transfer from the airport to ${first.name}.` })
+  if (!departureFromStop)
+    slots.push({ label: `${last.name} \u2192 Airport`, from: last.name, to: 'Airport', date: last.endDate, place: 'departure', transfer: true, ask: `Plan the transfer from ${last.name} to the airport.` })
+  if (!departureToHome)
+    slots.push({ label: 'Airport \u2192 Home', from: 'Airport', date: last.endDate, place: 'departure', transfer: true, ask: 'Plan the transfer from the airport home.' })
+  for (const stop of stops) {
+    const hasActivities = items.some((i) => i.kind === 'activity' && i.stopId === stop.id)
+    const hasLocal = items.some((i) => i.kind === 'transport' && i.transfer && i.stopId === stop.id)
+    if (hasActivities && !hasLocal)
+      slots.push({ label: `Getting around ${stop.name}`, to: stop.name, date: stop.startDate, stopId: stop.id, place: 'stop', transfer: true, ask: `Plan the local transfers in ${stop.name}: between the stay, the airport or station, and the activities.` })
+  }
+  return slots
 }
 
 const nightsOf = (o: TripOption, item: Item, stop: Stop | undefined): number | null =>
@@ -123,6 +211,7 @@ export function summarizePackage(trip: Trip, items: Item[], options: TripOption[
     if (isReturn) missingTravel.push({ label: 'Getting there', to: trip.destinations[0], date: trip.startDate, ask: 'Find ways to get there.' })
     else missingTravel.push({ label: 'Return home', from: only.to || trip.destinations[0], to: only.from, date: trip.endDate, ask: 'Plan the way back home.' })
   }
+  missingTravel.push(...missingTransfers(trip, items, options))
   const travel = finish(
     {
       kind: 'transport',
@@ -183,4 +272,20 @@ export function summarizePackage(trip: Trip, items: Item[], options: TripOption[
     total: sections.reduce((s, x) => s + x.total, 0),
     shortlisted: options.filter((o) => o.status === 'shortlist' && !o.selected).length
   }
+}
+
+/**
+ * A stable signature of the legs the Prepare sections (summary + checklist) are built from:
+ * every shortlisted or chosen/booked option, plus the stops. When this changes, a generated
+ * section is out of date and the UI prompts a regenerate. Option notes/details are intentionally
+ * excluded — only structural changes (which legs, their dates, price, status) flip it.
+ */
+export function prepareSignature(trip: Trip, items: Item[], options: TripOption[]): string {
+  const kindOf = new Map(items.map((i) => [i.id, i.kind]))
+  const legs = options
+    .filter((o) => o.status === 'shortlist' || o.selected || o.status === 'booked')
+    .map((o) => [kindOf.get(o.itemId) ?? '?', o.id, o.status, o.selected ? 1 : 0, o.title, o.startAt ?? '', o.endAt ?? '', o.price ?? ''].join('|'))
+    .sort()
+  const stops = sortedStops(trip).map((s) => [s.id, s.startDate ?? '', s.endDate ?? ''].join('|'))
+  return JSON.stringify({ legs, stops })
 }

@@ -183,7 +183,7 @@ export default function ItineraryPage() {
                             )}
                           >
                             <span className="w-11 shrink-0 text-xs text-ink-400 tabular-nums">{e.time ?? ''}</span>
-                            <KindIcon kind={e.item.kind} />
+                            <KindIcon kind={e.item.kind} transfer={e.item.transfer} />
                             <span className="min-w-0 flex-1">
                               <span className="flex items-center gap-1.5 text-sm font-medium text-ink-900">
                                 {e.kind === 'checkin' && <LogIn className="size-3.5 text-ocean-600" />}
@@ -227,7 +227,7 @@ export default function ItineraryPage() {
             {unscheduled.map(({ option, item }) => (
               <Card key={option.id} className="p-3">
                 <button className="flex w-full items-start gap-2 text-left" onClick={() => editOption(option.id)}>
-                  <KindIcon kind={item.kind} />
+                  <KindIcon kind={item.kind} transfer={item.transfer} />
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{option.title}</span>
                     <span className="block truncate text-xs text-ink-400">{item.title}</span>

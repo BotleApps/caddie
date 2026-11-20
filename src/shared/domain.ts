@@ -66,13 +66,19 @@ export function nightsBetween(start?: string | null, end?: string | null): numbe
   return Math.max(0, Math.round((b - a) / 86_400_000))
 }
 
+/** Everyone on the trip, for display and "how many people" context. */
 export function travellerCount(trip: Trip): number {
-  return Math.max(1, (trip.adults || 0) + (trip.children || 0))
+  return Math.max(1, (trip.adults || 0) + (trip.children || 0) + (trip.infants || 0) + (trip.seniors || 0))
+}
+
+/** People who pay a per-person fare. Infants travel on a lap / free, so they are excluded; children and seniors are counted (child/senior fares are recorded on the option's price). */
+export function billableCount(trip: Trip): number {
+  return Math.max(1, (trip.adults || 0) + (trip.children || 0) + (trip.seniors || 0))
 }
 
 export function optionTotal(o: TripOption, trip: Trip): number | null {
   if (o.price == null) return null
-  const people = travellerCount(trip)
+  const people = billableCount(trip)
   const nights = Math.max(1, nightsBetween(o.startAt ?? trip.startDate, o.endAt ?? trip.endDate) ?? 1)
   switch (o.priceUnit) {
     case 'per_person':
@@ -91,7 +97,9 @@ export function optionTotal(o: TripOption, trip: Trip): number | null {
 export function partyLabel(trip: Trip): string {
   const parts = [
     trip.adults ? `${trip.adults} adult${trip.adults === 1 ? '' : 's'}` : '',
-    trip.children ? `${trip.children} child${trip.children === 1 ? '' : 'ren'}` : ''
+    trip.children ? `${trip.children} child${trip.children === 1 ? '' : 'ren'}` : '',
+    trip.infants ? `${trip.infants} infant${trip.infants === 1 ? '' : 's'}` : '',
+    trip.seniors ? `${trip.seniors} senior${trip.seniors === 1 ? '' : 's'}` : ''
   ].filter(Boolean)
   return parts.length ? parts.join(' · ') : '1 traveller'
 }
@@ -99,7 +107,7 @@ export function partyLabel(trip: Trip): string {
 /** How the shown price was reached, e.g. "₹2,400 per person × 3". */
 export function priceBasis(o: TripOption, trip: Trip): string {
   if (o.price == null) return ''
-  const people = travellerCount(trip)
+  const people = billableCount(trip)
   const nights = Math.max(1, nightsBetween(o.startAt ?? trip.startDate, o.endAt ?? trip.endDate) ?? 1)
   const money = formatMoney(o.price, o.currency)
   switch (o.priceUnit) {

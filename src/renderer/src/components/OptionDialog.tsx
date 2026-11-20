@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Globe, MapPin, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Globe, MapPin, Pencil, Plus, Shirt, Sparkles, Tag, Trash2, X } from 'lucide-react'
 import { CURRENCIES, formatMoney, KINDS, optionTotal, PRICE_UNITS, STATUSES } from '@shared/domain'
 import type { Item, OptionInput, OptionStatus, PriceUnit, Trip, TripOption } from '@shared/types'
 import { useTrip, useUi } from '@/lib/store'
@@ -13,9 +13,10 @@ import { BookButton } from './RichCards'
 import { BookingControl } from './BookingControl'
 import { cn } from '@/lib/utils'
 
-type Form = Omit<OptionInput, 'pros' | 'cons' | 'details' | 'imageUrl' | 'imageUrls'> & {
+type Form = Omit<OptionInput, 'pros' | 'cons' | 'deals' | 'details' | 'imageUrl' | 'imageUrls'> & {
   pros: string
   cons: string
+  deals: string
   details: [string, string][]
   imageUrls: string
 }
@@ -51,7 +52,9 @@ function toForm(o: Partial<TripOption>): Form {
     notes: o.notes ?? '',
     pros: toLines(o.pros),
     cons: toLines(o.cons),
+    deals: toLines(o.deals),
     prepare: o.prepare ?? '',
+    highlight: o.highlight ?? '',
     details: Object.entries(o.details ?? {})
   }
 }
@@ -72,10 +75,12 @@ const FIELD_LABELS: Record<string, string> = {
   endAt: 'end',
   pros: 'pros',
   cons: 'cons',
+  deals: 'deals',
   notes: 'notes',
   details: 'details',
   scores: 'scores',
-  prepare: 'prepare'
+  prepare: 'prepare',
+  highlight: 'highlight'
 }
 
 function when(v?: string | null): string {
@@ -246,6 +251,16 @@ function DetailView({ option: o, item, trip, more, onToggleMore }: { option: Tri
         </Row>
       </dl>
 
+      {o.highlight && (
+        <div className="flex items-start gap-2.5 rounded-xl bg-coral-50 px-3.5 py-2.5 ring-1 ring-coral-100">
+          <Shirt className="mt-0.5 size-4 shrink-0 text-coral-600" />
+          <div>
+            <p className="text-[11px] font-semibold tracking-wide text-coral-600 uppercase">Before you go {edited('highlight') && <MarkPill mark="edited" />}</p>
+            <p className="mt-0.5 text-sm font-medium text-ink-900">{o.highlight}</p>
+          </div>
+        </div>
+      )}
+
       {o.pros.length > 0 && (
         <div>
           <p className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-ink-400 uppercase">Key highlights {edited('pros') && <MarkPill mark="edited" />}</p>
@@ -253,6 +268,22 @@ function DetailView({ option: o, item, trip, more, onToggleMore }: { option: Tri
             {o.pros.map((p, i) => (
               <li key={i} className="rounded-full bg-ocean-50 px-2.5 py-1 text-xs text-ocean-700">
                 {p}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {o.deals.length > 0 && (
+        <div className="rounded-xl bg-sun-50 px-3.5 py-2.5 ring-1 ring-sun-100">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-sun-600 uppercase">
+            <Tag className="size-3" /> Offers & deals {edited('deals') && <MarkPill mark="edited" />}
+          </p>
+          <ul className="mt-1.5 space-y-1 text-sm text-ink-800">
+            {o.deals.map((d, i) => (
+              <li key={i} className="flex gap-1.5">
+                <span className="text-sun-600">•</span>
+                {d}
               </li>
             ))}
           </ul>
@@ -406,6 +437,7 @@ export function OptionDialog() {
     title: form.title?.trim() || 'Untitled option',
     pros: fromLines(form.pros),
     cons: fromLines(form.cons),
+    deals: fromLines(form.deals),
     imageUrls: fromLines(form.imageUrls),
     details: Object.fromEntries(form.details.filter(([k]) => k.trim()))
   })
@@ -649,6 +681,12 @@ export function OptionDialog() {
         </Field>
         <Field label="Cons" hint="One per line" mark={mark('cons')} className="col-span-3">
           <Textarea value={form.cons} onChange={(e) => set('cons', e.target.value)} placeholder="Non-refundable" />
+        </Field>
+        <Field label="Offers & deals" hint="One per line" mark={mark('deals')} className="col-span-3">
+          <Textarea value={form.deals} onChange={(e) => set('deals', e.target.value)} placeholder="15% off until 1 Dec&#10;Free airport transfer" />
+        </Field>
+        <Field label="Before you go" hint="One short line: attire, a must-bring, an entry rule" mark={mark('highlight')} className="col-span-6">
+          <Input value={form.highlight ?? ''} onChange={(e) => set('highlight', e.target.value)} placeholder="Wear sports gear and closed shoes" />
         </Field>
         <Field label="What to prepare" hint="One per line" mark={mark('prepare')} className="col-span-6">
           <Textarea value={form.prepare ?? ''} onChange={(e) => set('prepare', e.target.value)} placeholder="Bring water shoes&#10;Book a slot by 8am" />

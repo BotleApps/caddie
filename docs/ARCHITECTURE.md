@@ -1,6 +1,6 @@
-# Wayfinder Architecture
+# Caddie Architecture
 
-This document describes how Wayfinder is built: its processes, data model, IPC contract, AI assistant engine, research browser, shared domain logic and UI. For setup and day-to-day work, see the [developer guide](DEVELOPMENT.md).
+This document describes how Caddie is built: its processes, data model, IPC contract, AI assistant engine, research browser, shared domain logic and UI. For setup and day-to-day work, see the [developer guide](DEVELOPMENT.md).
 
 ## 1. Goals and constraints
 
@@ -11,7 +11,7 @@ This document describes how Wayfinder is built: its processes, data model, IPC c
 
 ## 2. Process model
 
-Wayfinder is an Electron app with four runtime contexts.
+Caddie is an Electron app with four runtime contexts.
 
 ```mermaid
 flowchart LR
@@ -57,7 +57,7 @@ flowchart LR
 
 ### Window and lifecycle (`src/main/index.ts`)
 
-1. The user-data directory is `~/Library/Application Support/my-vacation-assistant`, which keeps existing trips working after the rename to Wayfinder.
+1. The user-data directory is `~/Library/Application Support/my-vacation-assistant`, which keeps existing trips working after the rename to Caddie.
 2. The database and IPC handlers are set up at startup, then the main window is created.
 3. External links are opened in the system browser, and navigation is guarded.
 
@@ -85,7 +85,7 @@ flowchart LR
 | `src/renderer/src/App.tsx` | Route table |
 | `src/renderer/src/lib/store.ts` | `useTrip` (trip data) and `useUi` (UI state) Zustand stores |
 | `src/renderer/src/lib/settings.ts` | Settings store |
-| `src/renderer/src/pages/` | Screens: Home, Settings, Trip layout, Board, Compare, Need, Budget, Itinerary, Map, Browse |
+| `src/renderer/src/pages/` | Screens: Home, Settings, Trip layout, Board, Compare, Need, Budget, Itinerary, Map, Prepare, Browse |
 | `src/renderer/src/components/` | Chat panel, option and package cards, dialogs, top bar, UI primitives |
 | `scripts/` | `smoke.mjs`, `live-check.mjs`, `live-scope.mjs`, `check-packaged.mjs`, `make-icon.cjs`, `brand-electron.mjs` |
 | `dev-console/` | Local developer console (`npm run console`) for running and monitoring scripts |
@@ -104,10 +104,10 @@ erDiagram
   TRIP ||--o{ MESSAGE : "conversation"
 ```
 
-- **Trip**: basics (dates, travellers, destinations, budget, preferences), a `budgetPlan` (soft min-max ranges for travel, stays and activities; food and shopping are deliberately outside it), scoring `weights` per criterion, day notes and the embedded `stops` array.
+- **Trip**: basics (dates; travellers as adults, children, infants and seniors; destinations; budget; preferences), a `budgetPlan` (soft min-max ranges for travel, stays and activities; food and shopping are deliberately outside it), scoring `weights` per criterion, day notes, the embedded `stops` array, and the generated Prepare content: a `summary`, a `prepareChecklist`, and `passes` (each with its generated-at timestamp and a signature of the legs it was built from, used to flag "outdated"). Per-person pricing multiplies by the *billable* travellers (adults + children + seniors) — infants are excluded (lap/free); see `billableCount` in `domain.ts`.
 - **Stop**: a base where travellers stay, stored inside the trip record.
 - **Item (need)**: a slot in the package. `kind` is `transport`, `stay` or `activity`. Has a title, requirements, optional `stopId`, dates, and `from`/`to` for transport legs.
-- **Option**: a candidate for a need. Price with unit (`total`, `per_person`, `per_night`, `per_person_per_night`), currency, rating (0–5), reviews, location, coordinates, `startAt`/`endAt`, pros, cons, notes, `scores` (location, comfort, flexibility, 0–10), `status` (including `rejected`), `selected` (the package choice), `recommendRank` and `recommendReason`. Also `prepare` (lines of what to bring or book in advance), and `cancellable` and `cancelBy` (booking cancellation terms, see 4.6).
+- **Option**: a candidate for a need. Price with unit (`total`, `per_person`, `per_night`, `per_person_per_night`), currency, rating (0–5), reviews, location, coordinates, `startAt`/`endAt`, pros, cons, notes, `scores` (location, comfort, flexibility, 0–10), `status` (including `rejected`), `selected` (the package choice), `recommendRank` and `recommendReason`. Also `prepare` (lines of what to bring or book in advance), `highlight` (a one-line "before you go" note for activities), `deals` (offers/discounts seen during research), and `cancellable` and `cancelBy` (booking cancellation terms, see 4.6).
 - **Message**: a chat entry with role (`user`, `assistant`, `tool`), content, attachments, the `replies` offered after an assistant turn and, when the assistant is waiting on a decision, a `choice` (`ChoiceRequest`).
 
 ### 4.2 Storage schema
@@ -297,15 +297,15 @@ Write tools can add a short action note to the conversation. Data writes trigger
 | `npm run smoke` | Smoke test of the built app | A build (`npm run build`) first |
 | `scripts/live-check.mjs` | Live model check of trip planning against the web | `WAYFINDER_TEST_KEY` |
 | `scripts/live-scope.mjs` | Live model check of planning scope | `WAYFINDER_TEST_KEY` |
-| `scripts/check-packaged.mjs` | The packaged `Wayfinder.app` launches, stays running and creates its database | `npm run package` first |
+| `scripts/check-packaged.mjs` | The packaged `Caddie.app` launches, stays running and creates its database | `npm run package` first |
 
 Live scripts use a real model and need network access. Run them one at a time.
 
 ## 13. Build and packaging
 
 - `electron-vite` builds the main, preload and renderer bundles into `out/`. The renderer uses React and Tailwind 4 plugins, with the `@` and `@shared` path aliases.
-- `electron-builder --mac --dir` produces `release/mac-arm64/Wayfinder.app`. `install:mac` re-signs it ad hoc and copies it to `/Applications`.
-- `postinstall` rebuilds `better-sqlite3` for Electron and runs `scripts/brand-electron.mjs`, which gives the dev binary the Wayfinder name and icon.
+- `electron-builder --mac --dir` produces `release/mac-arm64/Caddie.app`. `install:mac` re-signs it ad hoc and copies it to `/Applications`.
+- `postinstall` rebuilds `better-sqlite3` for Electron and runs `scripts/brand-electron.mjs`, which gives the dev binary the Caddie name and icon.
 - `npm run icon` generates the app icon (`scripts/make-icon.cjs`).
 
 ## 14. Known limitations

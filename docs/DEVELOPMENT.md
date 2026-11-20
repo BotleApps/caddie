@@ -1,6 +1,6 @@
-# Wayfinder Developer Guide
+# Caddie Developer Guide
 
-This guide covers setting up, running, testing and extending Wayfinder. For how the system fits together, read the [architecture document](ARCHITECTURE.md).
+This guide covers setting up, running, testing and extending Caddie. For how the system fits together, read the [architecture document](ARCHITECTURE.md).
 
 ## Prerequisites
 
@@ -12,8 +12,8 @@ This guide covers setting up, running, testing and extending Wayfinder. For how 
 ## Setup
 
 ```bash
-git clone <repo-url> my-vacation-assistant
-cd my-vacation-assistant
+git clone https://github.com/BotleApps/caddie.git
+cd caddie
 npm install
 npm run dev
 ```
@@ -21,7 +21,7 @@ npm run dev
 `npm install` runs `postinstall`, which:
 
 1. rebuilds `better-sqlite3` against Electron (`electron-rebuild -f -w better-sqlite3`), and
-2. runs `scripts/brand-electron.mjs` to apply the Wayfinder name and icon to the dev binary.
+2. runs `scripts/brand-electron.mjs` to apply the Caddie name and icon to the dev binary.
 
 Re-run `npm install` after upgrading Electron or `better-sqlite3`, so the rebuild happens again.
 
@@ -42,10 +42,10 @@ Keys are encrypted with `safeStorage` and stored in your macOS keychain. They ar
 | `npm start` | Previews the production build (`electron-vite preview`) |
 | `npm run typecheck` | Type-checks the Node side (`tsconfig.node.json`) and the web side (`tsconfig.web.json`) |
 | `npm run smoke` | Builds, then runs `scripts/smoke.mjs` against the built app |
-| `npm run package` | Builds and produces `release/mac-arm64/Wayfinder.app` with electron-builder (`--mac --dir`) |
-| `npm run install:mac` | Packages, ad-hoc signs the app, and copies it to `/Applications/Wayfinder.app` |
+| `npm run package` | Builds and produces `release/mac-arm64/Caddie.app` with electron-builder (`--mac --dir`) |
+| `npm run install:mac` | Packages, ad-hoc signs the app, and copies it to `/Applications/Caddie.app` |
 | `npm run icon` | Regenerates the app icon with `scripts/make-icon.cjs` |
-| `npm run brand` | Re-applies the Wayfinder name and icon to the Electron dev binary |
+| `npm run brand` | Re-applies the Caddie name and icon to the Electron dev binary |
 | `npm run console` | Starts the local developer console (see below) |
 
 ### Developer console

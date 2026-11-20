@@ -1,4 +1,4 @@
-import { BedDouble, Compass, Pencil, Plane, Sparkles, Star, User } from 'lucide-react'
+import { BedDouble, Car, Compass, Pencil, Plane, Sparkles, Star, User } from 'lucide-react'
 import type { ItemKind, TripOption } from '@shared/types'
 import { cn } from '@/lib/utils'
 
@@ -30,7 +30,14 @@ export const KIND_STYLE: Record<ItemKind, { icon: typeof Plane; chip: string; do
   activity: { icon: Compass, chip: 'bg-coral-50 text-coral-600 ring-coral-100', dot: 'bg-coral-500', label: 'Activity' }
 }
 
-export function KindIcon({ kind, className }: { kind: ItemKind; className?: string }) {
+export function KindIcon({ kind, className, transfer }: { kind: ItemKind; className?: string; transfer?: boolean }) {
+  if (transfer) {
+    return (
+      <span className={cn('inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-700 ring-1 ring-sky-200', className)}>
+        <Car className="size-3.5" />
+      </span>
+    )
+  }
   const { icon: Icon, chip } = KIND_STYLE[kind]
   return (
     <span className={cn('inline-flex size-7 shrink-0 items-center justify-center rounded-lg ring-1', chip, className)}>

@@ -3,6 +3,7 @@ import { formatMoney, optionTotal, partyLabel, priceBasis } from '@shared/domain
 import type { Item, Trip, TripOption } from '@shared/types'
 import { KindIcon, Rating } from './kind'
 import { Tip } from './ui'
+import { DealBadge } from './RichCards'
 import { togglePackage } from '@/lib/actions'
 import { cn } from '@/lib/utils'
 
@@ -67,6 +68,7 @@ export function OptionCard({
         </div>
         <Rating value={option.rating} count={compact ? undefined : option.reviewCount} />
       </div>
+      {option.deals.length > 0 && <div className="mt-2"><DealBadge deals={option.deals} /></div>}
       {(option.location || option.source === 'ai') && (
         <div className="mt-2 flex items-center gap-2 text-[11px] text-ink-400">
           {option.location && (

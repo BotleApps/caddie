@@ -1,0 +1,70 @@
+name: Release
+
+# Build installers for macOS, Windows and Linux and attach them to a GitHub Release.
+# Triggers when you push a version tag, e.g.  git tag v0.1.0 && git push origin v0.1.0
+# You can also run it by hand from the Actions tab (workflow_dispatch).
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write # needed to create the Release and upload assets
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            platform: mac
+          - os: windows-latest
+            platform: win
+          - os: ubuntu-latest
+            platform: linux
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build renderer and main bundles
+        run: npm run build
+
+      - name: Build and publish installer
+        # electron-builder reads the signing env vars below. If a secret is empty
+        # (not configured yet), the build produces an UNSIGNED installer instead of
+        # failing — so this works before you add certificates. On macOS, notarization
+        # is turned on only when APPLE_TEAM_ID is present, so unsigned builds still work.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # --- macOS signing + notarization (optional) ---
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}                 # base64 of your Developer ID .p12 certificate
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }} # the .p12 export password
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # --- Windows signing (optional) ---
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          EXTRA=""
+          if [ "${{ matrix.platform }}" = "mac" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            # Notarize only when Apple credentials are configured.
+            EXTRA="--config.mac.notarize.teamId=$APPLE_TEAM_ID"
+          fi
+          npx electron-builder --${{ matrix.platform }} --publish always $EXTRA
+

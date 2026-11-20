@@ -66,7 +66,7 @@ export function attachResearchBrowser(window: BrowserWindow): void {
 
   const w = view.webContents
   // Present as regular Chrome; some travel sites reject the Electron UA.
-  w.setUserAgent(w.getUserAgent().replace(/ (Electron|my-vacation-assistant|Wayfinder)\/\S+/g, ''))
+  w.setUserAgent(w.getUserAgent().replace(/ (Electron|my-vacation-assistant|Wayfinder|Caddie)\/\S+/g, ''))
   w.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) void w.loadURL(url)
     return { action: 'deny' }
@@ -125,7 +125,24 @@ const READ_SCRIPT = (offset: number, max: number, links: boolean): string => `((
   const clean = (s) => (s || '').replace(/[ \\t]+/g, ' ').replace(/\\n\\s*\\n\\s*\\n+/g, '\\n\\n').trim();
   const text = clean(document.body ? document.body.innerText : '');
   const out = { url: location.href, title: document.title, image: document.querySelector('meta[property="og:image"]')?.content || undefined, totalChars: text.length, offset: ${offset}, text: text.slice(${offset}, ${offset + max}) };
-  const pics = [...document.images].filter(i => i.src.startsWith('http') && Math.max(i.naturalWidth, i.width) >= 300).map(i => i.src);
+  const pickBest = (i) => {
+    const c = [];
+    const add = (u, w) => { if (u && /^https?:/.test(u)) c.push({ u, w }); };
+    for (const part of (i.srcset || i.getAttribute('data-srcset') || '').split(',')) {
+      const [u, d = ''] = part.trim().split(/\s+/);
+      const n = parseFloat(d) || 1;
+      add(u, d.endsWith('x') ? n * (i.naturalWidth || 1) : n);
+    }
+    add(i.currentSrc || i.src, i.naturalWidth || 0);
+    for (const a of ['data-src', 'data-original', 'data-lazy-src', 'data-zoom-image', 'data-full']) add(i.getAttribute(a), 0);
+    const link = i.closest('a[href]');
+    if (link && /\.(jpe?g|png|webp)(\?|$)/i.test(link.href)) add(link.href, 1e6);
+    c.sort((a, b) => b.w - a.w);
+    return c[0] ? c[0].u : null;
+  };
+  const photos = [...document.images].filter(i => i.src.startsWith('http') && Math.max(i.naturalWidth, i.width) >= 300).map(i => ({ el: i, url: pickBest(i) })).filter(x => x.url);
+  window.__wayPhotos = photos;
+  const pics = photos.map(x => x.url);
   out.images = [...new Set([out.image, ...pics].filter(Boolean))].slice(0, 12);
   if (${links}) {
     const seen = new Set();
@@ -195,6 +212,38 @@ export async function fill(field: string, value: string, submit: boolean): Promi
     await new Promise((r) => setTimeout(r, 600))
   }
   return { ok: true, field: hit.matched, url: w.getURL() }
+}
+
+const CLICK_PHOTO_SCRIPT = (url: string): string => `(() => {
+  const want = ${JSON.stringify(url)};
+  const hit = (window.__wayPhotos || []).find(x => x.url === want);
+  if (!hit) return { error: 'That photo is not on this page. Read the page first.' };
+  const target = hit.el.closest('a[href]') || hit.el;
+  if (target.tagName === 'A' && /\.(jpe?g|png|webp)(\?|$)/i.test(target.href)) return { direct: target.href };
+  target.scrollIntoView({ block: 'center' });
+  target.click();
+  return { clicked: true };
+})()`
+
+const LARGEST_IMAGE_SCRIPT = `(() => {
+  const big = [...document.images]
+    .filter(i => { const r = i.getBoundingClientRect(); return r.width > 0 && r.height > 0 && i.naturalWidth >= 600; })
+    .sort((a, b) => b.naturalWidth * b.naturalHeight - a.naturalWidth * a.naturalHeight)[0];
+  return big ? { src: big.currentSrc || big.src, width: big.naturalWidth, height: big.naturalHeight } : null;
+})()`
+
+/** Clicks a photo from the last browser_read and returns the full-size image shown in its viewer. */
+export async function openPhoto(url: string): Promise<unknown> {
+  const before = wc().getURL()
+  const hit = (await wc().executeJavaScript(CLICK_PHOTO_SCRIPT(url))) as { error?: string; direct?: string; clicked?: boolean }
+  if (hit.error) return { ok: false, error: hit.error }
+  if (hit.direct) return { ok: true, imageUrl: hit.direct, navigated: false }
+  await waitForLoad(15_000)
+  await new Promise((r) => setTimeout(r, 1000))
+  const big = (await wc().executeJavaScript(LARGEST_IMAGE_SCRIPT)) as { src: string; width: number; height: number } | null
+  wc().sendInputEvent({ type: 'keyDown', keyCode: 'Escape' })
+  wc().sendInputEvent({ type: 'keyUp', keyCode: 'Escape' })
+  return { ok: !!big, imageUrl: big?.src ?? null, width: big?.width ?? 0, height: big?.height ?? 0, navigated: wc().getURL() !== before, url: wc().getURL() }
 }
 
 export async function scroll(direction: 'down' | 'up'): Promise<unknown> {

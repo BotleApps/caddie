@@ -1,7 +1,7 @@
 import * as repo from './db'
 
 // Nominatim usage policy: identify the app and stay at <= 1 request/second.
-const UA = 'Wayfinder/0.1 (local-first vacation planner)'
+const UA = 'Caddie/0.1 (local-first vacation planner)'
 let queue: Promise<unknown> = Promise.resolve()
 let lastCall = 0
 

@@ -1,6 +1,0 @@
-/Users/I308056/Documents/GitHub/my-vacation-assistant/README.md
-/Users/I308056/Documents/GitHub/my-vacation-assistant/dev-console/index.html
-/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/ARCHITECTURE.md
-/Users/I308056/Documents/GitHub/my-vacation-assistant/docs/DEVELOPMENT.md
-/Users/I308056/Documents/GitHub/my-vacation-assistant/src/renderer/index.html
-/Users/I308056/Documents/GitHub/my-vacation-assistant/resources/icon.png

@@ -12,7 +12,7 @@ export function Logo() {
         <span className="absolute inset-[3px] rounded-full bg-sand-100" />
         <span className="relative size-2 rounded-full bg-ink-900" />
       </span>
-      <span className="font-display text-[17px] font-bold tracking-tight">Wayfinder</span>
+      <span className="font-display text-[17px] font-bold tracking-tight">Caddie</span>
     </Link>
   )
 }

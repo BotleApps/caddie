@@ -318,6 +318,26 @@ export default function SettingsPage() {
               </Field>
             </div>
           </Card>
+
+          <Card className="mt-6 p-6">
+            <h2 className="text-lg font-semibold">Home</h2>
+            <p className="mt-1 text-sm text-ink-500">Where you start from. Used as the start point for transfers on every trip.</p>
+            <div className="mt-4 max-w-md">
+              <Field label="Home address or area">
+                <Input
+                  key={settings ? 'loaded' : 'loading'}
+                  defaultValue={settings?.homeArea ?? ''}
+                  placeholder="e.g. Indiranagar, Bengaluru"
+                  onBlur={async (e) => {
+                    const v = e.target.value.trim()
+                    if (v === (settings?.homeArea ?? '')) return
+                    setSettings(await useSettings.getState().update({ homeArea: v }))
+                    notify('Saved')
+                  }}
+                />
+              </Field>
+            </div>
+          </Card>
         </div>
       </main>
     </div>
