@@ -90,7 +90,8 @@ export function TripHeader({
   const { trip, items, options } = useTrip()
   const { askAssistant, setTripDialog } = useUi()
   const { ai } = useMode()
-  const [tipGone, setTipGone] = useState(false)
+  const [tipsGone, setTipsGone] = useState(false)
+  const [showAllTips, setShowAllTips] = useState(false)
   if (!trip) return null
 
   const summary = summarizePackage(trip, items, options)
@@ -104,7 +105,8 @@ export function TripHeader({
   const addStep = (kind: StepKind): void => (ai ? askAssistant(STEP_ASK[kind]) : goStep(kind))
 
   const issues = planIssues(trip, items, options)
-  const tip = !tipGone ? (issues.find((i) => i.level === 'warn') ?? issues[0]) : undefined
+  const tips = tipsGone ? [] : [...issues].sort((a, b) => Number(b.level === 'warn') - Number(a.level === 'warn'))
+  const shownTips = showAllTips ? tips : tips.slice(0, 1)
 
   const sectionFor = (k: 'transport' | 'stay' | 'activity'): PackageSection => summary.sections.find((s) => s.kind === k)!
   const statUnit: Record<'transport' | 'stay' | 'activity', string> = { transport: 'Legs', stay: 'Nights', activity: 'Selected' }
@@ -141,8 +143,8 @@ export function TripHeader({
       </div>
 
       {/* Budget + stats + recommended next */}
-      <div className="mx-6 mb-5 flex flex-wrap items-center gap-x-6 gap-y-5 rounded-2xl bg-sand-50 p-5 ring-1 ring-sand-200">
-        <div className="min-w-[260px] flex-1">
+      <div className="mx-6 mb-5 flex flex-wrap items-center gap-x-6 gap-y-4 rounded-2xl bg-sand-50 p-5 ring-1 ring-sand-200">
+        <div className="min-w-[240px] flex-1">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-[11px] font-semibold tracking-wider text-ink-400 uppercase">Total allocated</span>
             {used != null && (
@@ -158,7 +160,7 @@ export function TripHeader({
               <div className={cn('h-full rounded-full transition-all', over ? 'bg-coral-500' : 'bg-ocean-500')} style={{ width: `${used}%` }} />
             </div>
           )}
-          <div className="mt-1.5 flex items-center justify-between text-[11px] text-ink-400">
+          <div className="mt-1.5 flex items-center justify-between gap-3 text-[11px] text-ink-400">
             <span className={cn(over && 'font-medium text-coral-600')}>
               {remaining != null ? (over ? `Over by ${formatMoney(-remaining, trip.currency)}` : `Remaining: ${formatMoney(remaining, trip.currency)}`) : 'No budget set'}
             </span>
@@ -166,15 +168,16 @@ export function TripHeader({
           </div>
         </div>
 
-        <div className="flex shrink-0 gap-1 border-sand-200 @2xl:border-l @2xl:pl-6">
-          {(['transport', 'stay', 'activity'] as const).map((k) => (
-            <Stat key={k} section={sectionFor(k)} unit={statUnit[k]} onClick={() => onGoView(k)} />
-          ))}
-        </div>
+        {/* Stats + recommended: a single cluster so they wrap together below the budget on narrow widths */}
+        <div className="flex flex-1 flex-wrap items-center gap-x-5 gap-y-4 border-sand-200 @2xl:flex-none @2xl:border-l @2xl:pl-6">
+          <div className="flex gap-1">
+            {(['transport', 'stay', 'activity'] as const).map((k) => (
+              <Stat key={k} section={sectionFor(k)} unit={statUnit[k]} onClick={() => onGoView(k)} />
+            ))}
+          </div>
 
-        <div className="flex shrink-0 items-center gap-3 border-sand-200 @2xl:border-l @2xl:pl-6">
           {step ? (
-            <>
+            <div className="flex items-center gap-3 border-sand-200 @2xl:border-l @2xl:pl-5">
               <div className="min-w-0">
                 <p className="flex items-center gap-1 text-[11px] font-semibold tracking-wider text-ocean-700 uppercase">
                   <Sparkles className="size-3" /> Recommended next
@@ -188,35 +191,52 @@ export function TripHeader({
                 {ai ? <Sparkles className="size-4" /> : <Plus className="size-4" />}
                 {STEP_NEXT[step].cta}
               </button>
-            </>
+            </div>
           ) : (
-            <p className="flex items-center gap-1.5 text-sm font-medium text-ocean-700">
+            <p className="flex items-center gap-1.5 text-sm font-medium text-ocean-700 @2xl:border-l @2xl:border-sand-200 @2xl:pl-5">
               <Sparkles className="size-4" /> Your plan is complete
             </p>
           )}
         </div>
       </div>
 
-      {/* One optimization tip */}
-      {tip && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-sun-100 bg-sun-50 px-6 py-3">
-          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-sun-400/20 text-sun-600">
-            <span className="text-xs font-bold">!</span>
-          </span>
-          <p className="min-w-0 flex-1 text-[13px] text-ink-800">
-            <span className="font-semibold">1 optimization tip:</span> {tip.text}
-          </p>
-          {ai && tip.ask && (
-            <button
-              onClick={() => askAssistant(tip.ask!)}
-              className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-ink-900 shadow-card transition hover:-translate-y-px"
-            >
-              <Sparkles className="size-3.5 text-ocean-600" /> Fix with AI
+      {/* Optimization tips, most severe first; collapses to one with an expander */}
+      {tips.length > 0 && (
+        <div className="border-t border-sun-100 bg-sun-50 px-6 py-3">
+          <div className="flex items-start gap-x-3 gap-y-2">
+            <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-sun-400/20 text-sun-600">
+              <span className="text-xs font-bold">!</span>
+            </span>
+            <div className="min-w-0 flex-1 space-y-2">
+              <p className="text-[13px] font-semibold text-ink-800">
+                {tips.length} optimization tip{tips.length === 1 ? '' : 's'}
+              </p>
+              <ul className="space-y-1.5">
+                {shownTips.map((t) => (
+                  <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-ink-800">
+                    <span className={cn('size-1.5 shrink-0 rounded-full', t.level === 'warn' ? 'bg-coral-500' : 'bg-sun-400')} />
+                    <span className="min-w-0 flex-1">{t.text}</span>
+                    {ai && t.ask && (
+                      <button
+                        onClick={() => askAssistant(t.ask!)}
+                        className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-ink-900 shadow-card transition hover:-translate-y-px"
+                      >
+                        <Sparkles className="size-3.5 text-ocean-600" /> Fix with AI
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {tips.length > 1 && (
+                <button onClick={() => setShowAllTips(!showAllTips)} className="text-xs font-medium text-ink-500 transition hover:text-ink-900">
+                  {showAllTips ? 'Show fewer' : `Show ${tips.length - 1} more`}
+                </button>
+              )}
+            </div>
+            <button onClick={() => setTipsGone(true)} aria-label="Dismiss tips" className="mt-0.5 shrink-0 text-ink-300 transition hover:text-ink-700">
+              <X className="size-4" />
             </button>
-          )}
-          <button onClick={() => setTipGone(true)} aria-label="Dismiss tip" className="text-ink-300 transition hover:text-ink-700">
-            <X className="size-4" />
-          </button>
+          </div>
         </div>
       )}
     </div>
