@@ -19,6 +19,8 @@ import {
   Pencil,
   Scale,
   Sparkles,
+  Sun,
+  Ticket,
   Users,
   Wallet
 } from 'lucide-react'
@@ -43,6 +45,8 @@ const CLASSIC_TABS = [
   { to: 'compare', label: 'Compare', icon: Scale },
   { to: 'itinerary', label: 'Itinerary', icon: CalendarRange },
   { to: 'prepare', label: 'Prepare', icon: ListChecks },
+  { to: 'summary', label: 'Summary', icon: Sun },
+  { to: 'offers', label: 'Offers', icon: Ticket },
   { to: 'map', label: 'Map', icon: MapIcon },
   { to: 'budget', label: 'Budget', icon: Wallet },
   { to: 'browse', label: 'Browse', icon: Globe }
@@ -244,7 +248,9 @@ function AiLayout({ trip }: { trip: Trip }) {
       { to: '', label: 'Trip', icon: LayoutDashboard, show: true, end: true },
       { to: 'compare', label: 'Compare', icon: Scale, show: hasCompare },
       { to: 'itinerary', label: 'Itinerary', icon: CalendarRange, show: hasDates },
-      { to: 'prepare', label: 'Prepare', icon: ListChecks, show: items.length > 0 || trip.stops.length > 0 || trip.prepareChecklist.length > 0 || !!trip.summary || trip.passes.length > 0 },
+      { to: 'prepare', label: 'Prepare', icon: ListChecks, show: items.length > 0 || trip.stops.length > 0 || trip.prepareChecklist.length > 0 },
+      { to: 'summary', label: 'Summary', icon: Sun, show: items.length > 0 || trip.stops.length > 0 || !!trip.summary },
+      { to: 'offers', label: 'Offers', icon: Ticket, show: items.length > 0 || trip.stops.length > 0 || trip.passes.length > 0 },
       { to: 'map', label: 'Map', icon: MapIcon, show: options.length > 0 },
       { to: 'budget', label: 'Budget', icon: Wallet, show: options.some((o) => o.selected || o.status === 'booked') },
       { to: 'browse', label: 'Browser', icon: Globe, show: true }

@@ -1,38 +1,49 @@
 import { useState } from 'react'
-import { ArrowRight, BedDouble, Check, Compass, Plane, X, type LucideIcon } from 'lucide-react'
-import { nextStep, summarizePackage } from '@shared/package'
-import type { ItemKind } from '@shared/types'
+import { ArrowRight, BedDouble, Check, Compass, ListChecks, Plane, Sparkles, X, type LucideIcon } from 'lucide-react'
+import { nextStep, STEP_ORDER, stepStates, type StepKind, type StepState } from '@shared/package'
 import { useTrip } from '@/lib/store'
 import { Button } from './ui'
 import { cn } from '@/lib/utils'
 
-const STEP: Record<ItemKind, { label: string; line: string; cta: string; icon: LucideIcon }> = {
+const STEP: Record<StepKind, { label: string; line: string; cta: string; icon: LucideIcon }> = {
   transport: { label: 'Travel', line: "Start with how you'll get there.", cta: 'Add travel', icon: Plane },
   stay: { label: 'Stay', line: 'Now pick where you’ll stay.', cta: 'Add stay', icon: BedDouble },
-  activity: { label: 'Activities', line: 'Finish with things to do.', cta: 'Add an activity', icon: Compass }
+  activity: { label: 'Activities', line: 'Plan the things to do.', cta: 'Add activities', icon: Compass },
+  prepare: { label: 'Prepare', line: 'Last, get ready to go.', cta: 'Build checklist', icon: ListChecks }
 }
-const ORDER: ItemKind[] = ['transport', 'stay', 'activity']
 
 /**
- * Guided banner that points the user at the next core need (travel → stay → activity)
- * until each has a pick, then hides itself. `onGo` reveals that need's section; `onAdd`
- * opens its add flow. Both callbacks are wired by the host page to its own plumbing.
+ * Guided banner that walks the user through travel → stay → activities → prepare. Each step shows its
+ * state (grey = not started, amber = options added, green = decided); the banner points at the first
+ * step not yet done and hides once all are done. In AI mode the primary button asks the assistant
+ * (`onAiAdd`); in Classic it opens the manual add flow (`onAdd`). `onGo` reveals the step's section.
  */
-export function NextStep({ onGo, onAdd }: { onGo: (kind: ItemKind) => void; onAdd: (kind: ItemKind) => void }): React.ReactElement | null {
+export function NextStep({
+  ai,
+  onGo,
+  onAdd,
+  onAiAdd
+}: {
+  ai: boolean
+  onGo: (kind: StepKind) => void
+  onAdd: (kind: StepKind) => void
+  onAiAdd: (kind: StepKind) => void
+}): React.ReactElement | null {
   const { trip, items, options } = useTrip()
   const [dismissed, setDismissed] = useState(false)
   if (!trip) return null
 
-  const summary = summarizePackage(trip, items, options)
-  const step = nextStep(summary)
+  const states = stepStates(trip, items, options)
+  const step = nextStep(trip, items, options)
   // Let the user fill the trip header first; only guide once there's a destination to plan around.
   const ready = trip.destinations.length > 0
   if (!step || dismissed || !ready) return null
 
   const { line, cta, icon: Icon } = STEP[step]
-  const doneOf = (kind: ItemKind): boolean => {
-    const s = summary.sections.find((x) => x.kind === kind)
-    return !!s && (s.expected === 0 || s.done >= 1)
+  const tone: Record<StepState, string> = {
+    done: 'bg-ocean-100 text-ocean-700',
+    options: 'bg-sun-100 text-sun-600',
+    empty: 'text-ink-400'
   }
 
   return (
@@ -43,9 +54,9 @@ export function NextStep({ onGo, onAdd }: { onGo: (kind: ItemKind) => void; onAd
       <div className="min-w-0 flex-1">
         <p className="text-xs font-semibold tracking-wider text-ocean-700 uppercase">Next step</p>
         <p className="mt-0.5 font-medium text-ink-900">{line}</p>
-        <div className="mt-2 flex items-center gap-2" aria-label="Planning progress">
-          {ORDER.map((kind, i) => {
-            const done = doneOf(kind)
+        <div className="mt-2 flex flex-wrap items-center gap-2" aria-label="Planning progress">
+          {STEP_ORDER.map((kind, i) => {
+            const state = states[kind]
             const current = kind === step
             return (
               <span key={kind} className="flex items-center gap-2">
@@ -53,10 +64,10 @@ export function NextStep({ onGo, onAdd }: { onGo: (kind: ItemKind) => void; onAd
                 <span
                   className={cn(
                     'flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium [&_svg]:size-3',
-                    done ? 'bg-ocean-100 text-ocean-700' : current ? 'bg-ocean-600 text-white' : 'text-ink-400'
+                    current ? 'bg-ocean-600 text-white' : tone[state]
                   )}
                 >
-                  {done && <Check />}
+                  {state === 'done' && !current && <Check />}
                   {STEP[kind].label}
                 </span>
               </span>
@@ -68,8 +79,9 @@ export function NextStep({ onGo, onAdd }: { onGo: (kind: ItemKind) => void; onAd
         <Button variant="ghost" size="sm" onClick={() => onGo(step)}>
           Show me
         </Button>
-        <Button variant="primary" size="sm" onClick={() => onAdd(step)}>
-          {cta} <ArrowRight />
+        <Button variant="primary" size="sm" onClick={() => (ai ? onAiAdd(step) : onAdd(step))}>
+          {ai ? <Sparkles /> : null}
+          {cta} {ai ? null : <ArrowRight />}
         </Button>
         <button
           onClick={() => setDismissed(true)}

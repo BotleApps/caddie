@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { CheckCircle2, Circle, Pencil, Plus, Scale, Sparkles } from 'lucide-react'
 import { findPrompt, formatMoney, KINDS, optionTotal } from '@shared/domain'
+import type { StepKind } from '@shared/package'
 import type { Item, ItemKind } from '@shared/types'
 import { useTrip, useUi } from '@/lib/store'
 import { ItemDialog } from '@/components/ItemDialog'
@@ -14,10 +15,19 @@ import { useMode } from '@/lib/settings'
 
 const STATUS_RANK = { booked: 0, shortlist: 1, idea: 2, rejected: 3 }
 
+/** What the guided banner asks the assistant to do for each step, in AI-enabled classic mode. */
+const STEP_ASK: Record<StepKind, string> = {
+  transport: 'Find ways to get to and from the destination for this trip.',
+  stay: 'Find stays for every place we sleep on this trip.',
+  activity: 'Suggest things to do for this trip.',
+  prepare: 'Generate a prepare checklist for this trip.'
+}
+
 export default function OverviewPage() {
   const { trip, items, options } = useTrip()
   const { askAssistant, newOption, editOption } = useUi()
   const { ai } = useMode()
+  const navigate = useNavigate()
   const [itemDialog, setItemDialog] = useState<{ item?: Item; kind?: ItemKind } | null>(null)
   if (!trip) return null
 
@@ -50,8 +60,14 @@ export default function OverviewPage() {
       </Card>
 
       <NextStep
-        onGo={(kind) => document.getElementById(`sec-${kind}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-        onAdd={(kind) => setItemDialog({ kind })}
+        ai={ai}
+        onGo={(kind) =>
+          kind === 'prepare'
+            ? navigate('prepare')
+            : document.getElementById(`sec-${kind}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }
+        onAdd={(kind) => kind !== 'prepare' && setItemDialog({ kind })}
+        onAiAdd={(kind) => askAssistant(STEP_ASK[kind])}
       />
 
       <RouteSummary />

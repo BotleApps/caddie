@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle,
   ArrowDown,
@@ -26,7 +26,7 @@ import {
 } from 'lucide-react'
 import { formatMoney, findPrompt, nightsBetween, optionTotal, partyLabel } from '@shared/domain'
 import { formatDay } from '@shared/itinerary'
-import { itemMoment, sortItemsChrono, summarizePackage, type MissingSlot, type PackageSection } from '@shared/package'
+import { itemMoment, sortItemsChrono, summarizePackage, type MissingSlot, type PackageSection, type StepKind } from '@shared/package'
 import { classifyTransport, planIssues, sortedStops, stopNights } from '@shared/route'
 import type { Item, ItemKind, Stop } from '@shared/types'
 import { useMode, useSettings } from '@/lib/settings'
@@ -43,6 +43,14 @@ import { StopDialog } from '@/components/StopDialog'
 import { cn } from '@/lib/utils'
 
 const STATUS_RANK = { booked: 0, shortlist: 1, idea: 2, rejected: 3 }
+
+/** What the guided banner asks the assistant to do for each step, in AI mode. */
+const STEP_ASK: Record<StepKind, string> = {
+  transport: 'Find ways to get to and from the destination for this trip.',
+  stay: 'Find stays for every place we sleep on this trip.',
+  activity: 'Suggest things to do for this trip.',
+  prepare: 'Generate a prepare checklist for this trip.'
+}
 
 function Pill({ icon: Icon, value, empty, onClick }: { icon: LucideIcon; value?: string; empty: string; onClick: () => void }) {
   return (
@@ -486,6 +494,7 @@ export default function TripHome() {
   const [stopDialog, setStopDialog] = useState<{ stop?: Stop } | null>(null)
   const [allChecks, setAllChecks] = useState(false)
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   if (!trip) return null
 
   const view: View = (['travel', 'stays', 'activities'] as const).find((v) => v === params.get('view')) ?? 'route'
@@ -539,8 +548,13 @@ export default function TripHome() {
 
       <div className="mt-7 flex flex-col gap-7">
       <NextStep
-        onGo={(kind) => setParams(kind === 'transport' ? { view: 'travel' } : kind === 'stay' ? { view: 'stays' } : { view: 'activities' }, { replace: true })}
-        onAdd={(kind) => addMissing(kind)}
+        ai={ai}
+        onGo={(kind) => {
+          if (kind === 'prepare') navigate('prepare')
+          else setParams(kind === 'transport' ? { view: 'travel' } : kind === 'stay' ? { view: 'stays' } : { view: 'activities' }, { replace: true })
+        }}
+        onAdd={(kind) => kind !== 'prepare' && addMissing(kind)}
+        onAiAdd={(kind) => askAssistant(STEP_ASK[kind])}
       />
       {hasPackage && <PackageCard />}
       <div className="flex min-w-0 flex-col gap-7">

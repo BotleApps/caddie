@@ -274,22 +274,43 @@ export function summarizePackage(trip: Trip, items: Item[], options: TripOption[
   }
 }
 
-/** The order the guided banner walks the user through the core needs. */
-const STEP_ORDER: ItemKind[] = ['transport', 'stay', 'activity']
+/** The guided planning steps, in order. 'prepare' is the trip-wide checklist, not an item kind. */
+export type StepKind = ItemKind | 'prepare'
+export const STEP_ORDER: StepKind[] = ['transport', 'stay', 'activity', 'prepare']
 
 /**
- * The first core need (travel → stay → activity) still waiting on a pick, for the guided banner.
- * A need is satisfied once it has a chosen/booked option (section `done >= 1`), or when it isn't
- * part of this trip at all (`expected === 0`). Returns null when all three are satisfied.
+ * How far along one step is:
+ * - 'empty'   — nothing started yet (no options / no checklist). Shown grey; does NOT satisfy the step.
+ * - 'options' — options have been found but none is chosen yet. Shown amber (in progress).
+ * - 'done'    — a pick is made (chosen/booked option, or a generated checklist). Shown green.
  */
-export function nextStep(summary: PackageSummary): ItemKind | null {
-  for (const kind of STEP_ORDER) {
-    const section = summary.sections.find((s) => s.kind === kind)
-    if (!section) continue
-    if (section.expected === 0) continue
-    if (section.done < 1) return kind
+export type StepState = 'empty' | 'options' | 'done'
+
+/** The state of every planning step, derived from the real items/options/checklist (not the section counts). */
+export function stepStates(trip: Trip, items: Item[], options: TripOption[]): Record<StepKind, StepState> {
+  const live = options.filter((o) => o.status !== 'rejected')
+  const stateFor = (kind: ItemKind): StepState => {
+    const ids = new Set(items.filter((i) => i.kind === kind).map((i) => i.id))
+    const mine = live.filter((o) => ids.has(o.itemId))
+    if (mine.some((o) => o.selected || o.status === 'booked')) return 'done'
+    if (mine.length > 0) return 'options'
+    return 'empty'
   }
-  return null
+  return {
+    transport: stateFor('transport'),
+    stay: stateFor('stay'),
+    activity: stateFor('activity'),
+    prepare: trip.prepareChecklist.length > 0 ? 'done' : 'empty'
+  }
+}
+
+/**
+ * The first step (travel → stay → activity → prepare) not yet done, for the guided banner.
+ * An empty step counts as not-done (so it is guided to, not skipped). Returns null when all are done.
+ */
+export function nextStep(trip: Trip, items: Item[], options: TripOption[]): StepKind | null {
+  const states = stepStates(trip, items, options)
+  return STEP_ORDER.find((k) => states[k] !== 'done') ?? null
 }
 
 /**
