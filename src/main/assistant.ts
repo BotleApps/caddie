@@ -824,6 +824,8 @@ export async function runAssistant(tripId: string, text: string, attachments: At
   const pageMsgIdx: number[] = []
   let finished = false
   let awaitingChoice = false
+  let searchCount = 0
+  const MAX_SEARCHES = 6 // hard cap: after this many searches, demand add_option calls
 
   try {
     for (let step = 0; step < MAX_STEPS; step++) {
@@ -846,6 +848,7 @@ export async function runAssistant(tripId: string, text: string, attachments: At
           const { result, note } = await runTool(tripId, call.function.name, args)
           if (note) repo.addMessage(tripId, 'tool', note)
           if (call.function.name === 'ask_choice') awaitingChoice = true
+          if (call.function.name === 'web_search') searchCount++
           output = result
         } catch (err) {
           output = { error: err instanceof Error ? err.message : String(err) }
@@ -861,11 +864,15 @@ export async function runAssistant(tripId: string, text: string, attachments: At
         break
       }
       const left = MAX_STEPS - step - 1
+      const searchWarning = searchCount >= MAX_SEARCHES
+        ? `\n\nSEARCH LIMIT REACHED: you have done ${searchCount} web searches. You MUST NOT search again. Call add_option now for every option you found — use the names and approximate prices from the search results. Estimates are fine. No more searches.`
+        : ''
+      const stepWarning = left <= 12
+        ? `\n\nSTEP LIMIT: only ${left} steps left. Stop researching. Call add_option for everything found, then reply.`
+        : ''
       messages[0] = {
         role: 'system',
-        content:
-          systemPrompt(tripId) +
-          (left <= 12 ? `\n\nSTEP LIMIT: only ${left} steps are left in this turn. Stop ALL research immediately. Call add_option for every option you have researched but not yet saved, then reply.` : '')
+        content: systemPrompt(tripId) + searchWarning + stepWarning
       }
     }
     if (!finished && !controller.signal.aborted) {
