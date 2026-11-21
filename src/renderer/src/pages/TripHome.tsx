@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  AlertTriangle,
   ArrowDown,
   ArrowRight,
   BedDouble,
@@ -11,7 +10,6 @@ import {
   ChevronDown,
   Compass,
   Home,
-  MapPin,
   Moon,
   Pencil,
   PenLine,
@@ -20,52 +18,25 @@ import {
   Route,
   Scale,
   Sparkles,
-  Users,
-  Wallet,
   type LucideIcon
 } from 'lucide-react'
-import { formatMoney, findPrompt, nightsBetween, optionTotal, partyLabel } from '@shared/domain'
+import { formatMoney, findPrompt, optionTotal } from '@shared/domain'
 import { formatDay } from '@shared/itinerary'
-import { itemMoment, sortItemsChrono, summarizePackage, type MissingSlot, type PackageSection, type StepKind } from '@shared/package'
-import { classifyTransport, planIssues, sortedStops, stopNights } from '@shared/route'
+import { itemMoment, sortItemsChrono, summarizePackage, type MissingSlot, type PackageSection } from '@shared/package'
+import { classifyTransport, sortedStops, stopNights } from '@shared/route'
 import type { Item, ItemKind, Stop } from '@shared/types'
 import { useMode, useSettings } from '@/lib/settings'
 import { useTrip, useUi } from '@/lib/store'
 import { ItemDialog } from '@/components/ItemDialog'
 import { KindIcon } from '@/components/kind'
 import { activityIcon } from '@/components/ActivityRow'
-import { PackageCard } from '@/components/PackageCard'
-import { NextStep } from '@/components/NextStep'
-import { BudgetSplit } from '@/components/BudgetSplit'
+import { TripHeader } from '@/components/TripHeader'
 import { useRecommendations } from '@/components/Recommended'
 import { RichOptionCard } from '@/components/RichCards'
 import { StopDialog } from '@/components/StopDialog'
 import { cn } from '@/lib/utils'
 
 const STATUS_RANK = { booked: 0, shortlist: 1, idea: 2, rejected: 3 }
-
-/** What the guided banner asks the assistant to do for each step, in AI mode. */
-const STEP_ASK: Record<StepKind, string> = {
-  transport: 'Find ways to get to and from the destination for this trip.',
-  stay: 'Find stays for every place we sleep on this trip.',
-  activity: 'Suggest things to do for this trip.',
-  prepare: 'Generate a prepare checklist for this trip.'
-}
-
-function Pill({ icon: Icon, value, empty, onClick }: { icon: LucideIcon; value?: string; empty: string; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      className={cn(
-        'flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm transition [&_svg]:size-4',
-        value ? 'bg-sand-100 font-medium text-ink-900 hover:bg-sand-200' : 'border border-dashed border-sand-400 text-ink-500 hover:border-ink-900 hover:text-ink-900'
-      )}
-    >
-      <Icon className={value ? 'text-ocean-600' : 'text-ink-400'} />
-      {value ?? empty}
-    </button>
-  )
-}
 
 const short = (d: string | null): string => (d ? new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '?')
 
@@ -488,11 +459,10 @@ function KindView({ view, section, ctx, onAdd }: { view: Exclude<View, 'route'>;
 
 export default function TripHome() {
   const { trip, items, options } = useTrip()
-  const { askAssistant, newOption, editOption, setTripDialog } = useUi()
+  const { askAssistant, newOption, editOption } = useUi()
   const { ai } = useMode()
   const [itemDialog, setItemDialog] = useState<{ item?: Item; kind?: ItemKind; stopId?: string | null; from?: string; to?: string; date?: string | null; transfer?: boolean } | null>(null)
   const [stopDialog, setStopDialog] = useState<{ stop?: Stop } | null>(null)
-  const [allChecks, setAllChecks] = useState(false)
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   if (!trip) return null
@@ -507,8 +477,6 @@ export default function TripHome() {
     summary.sections.find((s) => s.kind === 'transport')!.lines.flatMap((l) => (l.missing?.transfer && l.missing.place === place ? [l.missing] : []))
   const stops = sortedStops(trip)
   const legs = classifyTransport(trip, items, options)
-  const issues = planIssues(trip, items, options)
-  const nights = nightsBetween(trip.startDate, trip.endDate)
   const ctx: Ctx = {
     addOption: (itemId) => newOption({ itemId }),
     editOption,
@@ -521,73 +489,19 @@ export default function TripHome() {
   const stopItems = (id: string): Item[] => items.filter((i) => i.stopId === id)
   const loose = items.filter((i) => i.kind !== 'transport' && (!i.stopId || !stops.some((s) => s.id === i.stopId)))
   const looseLegs = stops.length ? legs.other : items.filter((i) => i.kind === 'transport')
-  const ranked = [...issues].sort((a, b) => Number(b.level === 'warn') - Number(a.level === 'warn'))
-  const shownIssues = allChecks ? ranked : ranked.slice(0, 2)
-  const hasPackage = items.length > 0 || stops.length > 0
 
   return (
     <div className="@container">
     <div className="mx-auto max-w-[1400px] px-5 py-7 @2xl:px-8 @4xl:px-10 @4xl:py-9">
       <div className="animate-rise">
-        <h1 className="font-display text-[32px] leading-[1.05] font-bold tracking-tight text-ink-900 @2xl:text-[40px]">
-          {trip.name === 'New trip' ? <span className="text-ink-300">Your trip takes shape here</span> : trip.name}
-        </h1>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Pill icon={MapPin} value={trip.destinations.join(' · ') || undefined} empty="Add destination" onClick={() => setTripDialog(true)} />
-          <Pill
-            icon={CalendarDays}
-            value={trip.startDate && trip.endDate ? `${short(trip.startDate)} – ${short(trip.endDate)}${nights != null ? ` · ${nights} night${nights === 1 ? '' : 's'}` : ''}` : undefined}
-            empty="Add dates"
-            onClick={() => setTripDialog(true)}
-          />
-          <Pill icon={Users} value={partyLabel(trip)} empty="" onClick={() => setTripDialog(true)} />
-          <Pill icon={Wallet} value={trip.budget != null ? `${formatMoney(trip.budget, trip.currency)} budget` : undefined} empty="Add budget" onClick={() => setTripDialog(true)} />
-          {trip.preferences.trim() && <Pill icon={Sparkles} value={trip.preferences.length > 48 ? `${trip.preferences.slice(0, 48)}…` : trip.preferences} empty="" onClick={() => setTripDialog(true)} />}
-        </div>
+        <TripHeader
+          onGoView={(kind) => setParams(kind === 'transport' ? { view: 'travel' } : kind === 'stay' ? { view: 'stays' } : { view: 'activities' }, { replace: true })}
+          onGoPrepare={() => navigate('prepare')}
+        />
       </div>
 
       <div className="mt-7 flex flex-col gap-7">
-      <NextStep
-        ai={ai}
-        onGo={(kind) => {
-          if (kind === 'prepare') navigate('prepare')
-          else setParams(kind === 'transport' ? { view: 'travel' } : kind === 'stay' ? { view: 'stays' } : { view: 'activities' }, { replace: true })
-        }}
-        onAdd={(kind) => kind !== 'prepare' && addMissing(kind)}
-        onAiAdd={(kind) => askAssistant(STEP_ASK[kind])}
-      />
-      {hasPackage && <PackageCard />}
       <div className="flex min-w-0 flex-col gap-7">
-      {(hasPackage || trip.budget != null || issues.length > 0) && (
-      <div className="grid gap-7 @4xl:grid-cols-2">
-      {(hasPackage || trip.budget != null) && <BudgetSplit />}
-      {issues.length > 0 && (
-        <div className="animate-rise h-full rounded-2xl bg-sun-50 px-4 py-3.5 ring-1 ring-sun-100" aria-label="Plan checks">
-          <p className="flex items-center gap-2 text-sm font-semibold text-sun-600">
-            <AlertTriangle className="size-4" /> {issues.length} thing{issues.length === 1 ? '' : 's'} to sort out
-          </p>
-          <ul className="mt-2 space-y-1.5">
-            {shownIssues.map((i) => (
-              <li key={i.id} className="flex items-center gap-2 text-sm text-ink-800">
-                <span className={cn('size-1.5 shrink-0 rounded-full', i.level === 'warn' ? 'bg-coral-500' : 'bg-sun-400')} />
-                <span className="min-w-0 flex-1">{i.text}</span>
-                {i.ask && ai && (
-                  <button onClick={() => askAssistant(i.ask!)} className="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-ink-900 shadow-card transition hover:-translate-y-px">
-                    Fix with AI
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-          {issues.length > 2 && (
-            <button onClick={() => setAllChecks(!allChecks)} className="mt-2 text-xs font-medium text-ink-500 hover:text-ink-900">
-              {allChecks ? 'Show fewer' : `Show ${issues.length - 2} more`}
-            </button>
-          )}
-        </div>
-      )}
-      </div>
-      )}
 
       {(items.length > 0 || stops.length > 0) && (
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Ways to see the plan">
