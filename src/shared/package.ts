@@ -274,6 +274,24 @@ export function summarizePackage(trip: Trip, items: Item[], options: TripOption[
   }
 }
 
+/** The order the guided banner walks the user through the core needs. */
+const STEP_ORDER: ItemKind[] = ['transport', 'stay', 'activity']
+
+/**
+ * The first core need (travel → stay → activity) still waiting on a pick, for the guided banner.
+ * A need is satisfied once it has a chosen/booked option (section `done >= 1`), or when it isn't
+ * part of this trip at all (`expected === 0`). Returns null when all three are satisfied.
+ */
+export function nextStep(summary: PackageSummary): ItemKind | null {
+  for (const kind of STEP_ORDER) {
+    const section = summary.sections.find((s) => s.kind === kind)
+    if (!section) continue
+    if (section.expected === 0) continue
+    if (section.done < 1) return kind
+  }
+  return null
+}
+
 /**
  * A stable signature of the legs the Prepare sections (summary + checklist) are built from:
  * every shortlisted or chosen/booked option, plus the stops. When this changes, a generated

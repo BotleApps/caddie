@@ -7,6 +7,7 @@ import { useTrip, useUi } from '@/lib/store'
 import { ItemDialog } from '@/components/ItemDialog'
 import { KIND_STYLE, KindIcon } from '@/components/kind'
 import { OptionCard } from '@/components/OptionCard'
+import { NextStep } from '@/components/NextStep'
 import { RouteSummary } from '@/components/RouteSummary'
 import { Button, Card } from '@/components/ui'
 import { useMode } from '@/lib/settings'
@@ -48,6 +49,11 @@ export default function OverviewPage() {
         )}
       </Card>
 
+      <NextStep
+        onGo={(kind) => document.getElementById(`sec-${kind}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        onAdd={(kind) => setItemDialog({ kind })}
+      />
+
       <RouteSummary />
 
 
@@ -55,7 +61,7 @@ export default function OverviewPage() {
         const kindItems = items.filter((i) => i.kind === key)
         const { icon: Icon } = KIND_STYLE[key]
         return (
-          <section key={key} className="mt-9">
+          <section key={key} id={`sec-${key}`} className="mt-9">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="flex items-center gap-2 font-display text-xl font-semibold">
                 <Icon className="size-5 text-ink-400" /> {plural}

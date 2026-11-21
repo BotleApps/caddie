@@ -35,6 +35,7 @@ import { ItemDialog } from '@/components/ItemDialog'
 import { KindIcon } from '@/components/kind'
 import { activityIcon } from '@/components/ActivityRow'
 import { PackageCard } from '@/components/PackageCard'
+import { NextStep } from '@/components/NextStep'
 import { BudgetSplit } from '@/components/BudgetSplit'
 import { useRecommendations } from '@/components/Recommended'
 import { RichOptionCard } from '@/components/RichCards'
@@ -537,6 +538,10 @@ export default function TripHome() {
       </div>
 
       <div className="mt-7 flex flex-col gap-7">
+      <NextStep
+        onGo={(kind) => setParams(kind === 'transport' ? { view: 'travel' } : kind === 'stay' ? { view: 'stays' } : { view: 'activities' }, { replace: true })}
+        onAdd={(kind) => addMissing(kind)}
+      />
       {hasPackage && <PackageCard />}
       <div className="flex min-w-0 flex-col gap-7">
       {(hasPackage || trip.budget != null || issues.length > 0) && (
