@@ -1,10 +1,19 @@
 import { useMemo } from 'react'
-import { AlertTriangle, RefreshCw, Sparkles, Sun } from 'lucide-react'
+import { AlertTriangle, Compass, Info, MapPin, Plane, RefreshCw, Sparkles, Sun, type LucideIcon } from 'lucide-react'
 import { prepareSignature } from '@shared/package'
 import { useMode } from '@/lib/settings'
 import { useTrip, useUi } from '@/lib/store'
 
 const GENERATE_PROMPT = 'Write the trip summary.'
+
+/** Known section labels the AI tends to emit, mapped to an icon + accent. Matched case-insensitively on the label prefix. */
+const SECTION_HINTS: { match: RegExp; icon: LucideIcon; accent: string }[] = [
+  { match: /getting (there|around|back)|travel|flight|transport|reach/i, icon: Plane, accent: 'text-ocean-600' },
+  { match: /stay|where you|hotel|base|accommodation/i, icon: MapPin, accent: 'text-ocean-600' },
+  { match: /not to miss|highlights?|do|see|experience/i, icon: Compass, accent: 'text-coral-500' },
+  { match: /note|tip|know|weather|season|watch/i, icon: Info, accent: 'text-sun-600' }
+]
+const hintFor = (label: string): { icon: LucideIcon; accent: string } => SECTION_HINTS.find((h) => h.match.test(label)) ?? { icon: Info, accent: 'text-ink-400' }
 
 export function timeAgo(iso: string | null): string {
   if (!iso) return ''
@@ -38,11 +47,23 @@ export function TripSummary() {
 
   if (!trip) return null
 
-  // Split into paragraphs; render "- " lines as bullets within a block.
-  const blocks = trip.summary
+  // Each paragraph becomes a section. A short "Label:" prefix (≤ ~40 chars, before a colon) becomes
+  // a styled heading with an icon; the first label-less paragraph is the lead callout.
+  const sections = trip.summary
     .split(/\n{2,}/)
     .map((b) => b.trim())
     .filter(Boolean)
+    .map((block) => {
+      const colon = block.indexOf(':')
+      const maybeLabel = colon > 0 ? block.slice(0, colon).trim() : ''
+      const isLabel = colon > 0 && colon <= 42 && !/[.!?]/.test(maybeLabel) && maybeLabel.split(/\s+/).length <= 6
+      return {
+        label: isLabel ? maybeLabel : null,
+        body: isLabel ? block.slice(colon + 1).trim() : block
+      }
+    })
+  const lead = sections.find((s) => !s.label)
+  const rest = sections.filter((s) => s !== lead)
 
   if (!trip.summary) {
     return (
@@ -89,33 +110,55 @@ export function TripSummary() {
 
       {stale && ai && <StaleBanner onRegenerate={() => askAssistant(GENERATE_PROMPT)} />}
 
-      <div className="mt-4 space-y-3 text-sm leading-relaxed text-ink-800">
-        {blocks.map((block, i) => {
-          const lines = block.split('\n').map((l) => l.trim()).filter(Boolean)
-          const bullets = lines.every((l) => l.startsWith('- ') || l.startsWith('• '))
-          if (bullets)
-            return (
-              <ul key={i} className="space-y-1">
-                {lines.map((l, j) => (
-                  <li key={j} className="flex gap-2">
-                    <span className="text-coral-500">•</span>
-                    <span>{l.replace(/^[-•]\s*/, '')}</span>
-                  </li>
-                ))}
-              </ul>
-            )
+      {lead && (
+        <div className="mt-4 rounded-xl bg-gradient-to-br from-coral-50 to-sun-50 px-4 py-3.5 ring-1 ring-coral-100">
+          <SummaryBody body={lead.body} className="text-[15px] leading-relaxed text-ink-800" />
+        </div>
+      )}
+
+      <div className="mt-4 grid gap-3 @2xl:grid-cols-2">
+        {rest.map((s, i) => {
+          const hint = s.label ? hintFor(s.label) : { icon: Info, accent: 'text-ink-400' }
+          const Icon = hint.icon
           return (
-            <p key={i}>
-              {lines.map((l, j) => (
-                <span key={j}>
-                  {l.replace(/^[-•]\s*/, '')}
-                  {j < lines.length - 1 && <br />}
-                </span>
-              ))}
-            </p>
+            <div key={i} className="rounded-xl bg-sand-50 px-4 py-3.5 ring-1 ring-sand-200">
+              {s.label && (
+                <h3 className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-ink-900">
+                  <Icon className={`size-4 ${hint.accent}`} /> {s.label}
+                </h3>
+              )}
+              <SummaryBody body={s.body} className="text-sm leading-relaxed text-ink-700" />
+            </div>
           )
         })}
       </div>
     </div>
+  )
+}
+
+/** Renders one block's body: "- "/"• " lines become bullets, otherwise lines join as a paragraph. */
+function SummaryBody({ body, className }: { body: string; className?: string }) {
+  const lines = body.split('\n').map((l) => l.trim()).filter(Boolean)
+  const bullets = lines.length > 1 && lines.every((l) => l.startsWith('- ') || l.startsWith('• '))
+  if (bullets)
+    return (
+      <ul className={`space-y-1 ${className ?? ''}`}>
+        {lines.map((l, j) => (
+          <li key={j} className="flex gap-2">
+            <span className="mt-0.5 text-coral-500">•</span>
+            <span>{l.replace(/^[-•]\s*/, '')}</span>
+          </li>
+        ))}
+      </ul>
+    )
+  return (
+    <p className={className}>
+      {lines.map((l, j) => (
+        <span key={j}>
+          {l.replace(/^[-•]\s*/, '')}
+          {j < lines.length - 1 && <br />}
+        </span>
+      ))}
+    </p>
   )
 }
