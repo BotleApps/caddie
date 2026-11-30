@@ -5,6 +5,13 @@ import { initDb } from './db'
 import { registerIpc } from './ipc'
 import { attachResearchBrowser } from './browser'
 
+function appIconPath(): string | undefined {
+  return [
+    join(app.getAppPath(), 'resources/icon.png'),
+    join(__dirname, '../../resources/icon.png')
+  ].find(p => existsSync(p))
+}
+
 function createWindow(): void {
   const win = new BrowserWindow({
     width: 1480,
@@ -13,6 +20,7 @@ function createWindow(): void {
     minHeight: 700,
     show: false,
     title: 'Caddie',
+    icon: appIconPath(),
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 18, y: 20 },
     backgroundColor: '#f6f5f2',
@@ -54,11 +62,7 @@ app.setName('Caddie')
 app.whenReady().then(() => {
   // Packaged builds get their icon from the app bundle; in dev set it explicitly so the Dock shows the right icon.
   if (process.platform === 'darwin' && !app.isPackaged) {
-    const iconCandidates = [
-      join(app.getAppPath(), 'resources/icon.png'),
-      join(__dirname, '../../resources/icon.png'),
-    ]
-    const iconPath = iconCandidates.find(p => existsSync(p))
+    const iconPath = appIconPath()
     if (iconPath) app.dock?.setIcon(iconPath)
   }
   initDb(join(app.getPath('userData'), 'wayfinder.db'))

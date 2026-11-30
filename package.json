@@ -27,8 +27,11 @@
     "test:watch": "vitest",
     "test:e2e": "electron-vite build && node tests/e2e/run.mjs",
     "smoke": "electron-vite build && node scripts/smoke.mjs",
+    "screenshots": "electron-vite build && node scripts/screenshots.mjs",
+    "demo": "electron-vite build && node scripts/screenshots.mjs --video",
     "console": "node dev-console/server.cjs",
-    "icon": "electron scripts/make-icon.cjs",
+    "icon": "node scripts/make-icon.cjs",
+    "icon:generate": "python3 magic-cove/export.py && node scripts/make-icon.cjs",
     "brand": "node scripts/brand-electron.mjs",
     "postinstall": "electron-rebuild -f -w better-sqlite3 && node scripts/brand-electron.mjs",
     "package": "electron-vite build && electron-builder --mac dir",
@@ -114,6 +117,7 @@
       ]
     },
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -129,6 +133,7 @@
       "allowToChangeInstallationDirectory": true
     },
     "linux": {
+      "icon": "build/icons/linux",
       "category": "Utility",
       "target": [
         {

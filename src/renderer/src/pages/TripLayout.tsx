@@ -27,6 +27,7 @@ import {
 import { formatDateRange, formatMoney, nightsBetween, optionTotal, travellerCount } from '@shared/domain'
 import type { Item, Trip, TripOption } from '@shared/types'
 import { TopBar } from '@/components/TopBar'
+import { BrandMark } from '@/components/BrandMark'
 import { TripDialog } from '@/components/TripDialog'
 import { ChatPanel } from '@/components/ChatPanel'
 import { OptionDialog } from '@/components/OptionDialog'
@@ -315,9 +316,8 @@ function AiLayout({ trip }: { trip: Trip }) {
         {view === 'canvas' && (
           <div className={cn(rail, side === 'left' ? 'mr-3' : 'ml-3')}>
             <Tip content="Open the assistant">
-              <button aria-label="Open assistant" onClick={() => setView('split')} className="ai-orb relative flex size-8 items-center justify-center rounded-full">
-                <span className="absolute inset-[3px] rounded-full bg-white" />
-                <Sparkles className="relative size-3.5 text-ink-900" />
+              <button aria-label="Open assistant" onClick={() => setView('split')} className="flex size-8 items-center justify-center rounded-full">
+                <BrandMark className="size-8" />
               </button>
             </Tip>
           </div>

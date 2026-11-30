@@ -172,10 +172,6 @@ textarea,
   border: 1.5px solid transparent;
 }
 
-.ai-orb {
-  background: conic-gradient(from 210deg, #ff6b45, #ffb81c, #12a58f, #3b7cc4, #ff6b45);
-}
-
 .prose-chat {
   line-height: 1.6;
 }

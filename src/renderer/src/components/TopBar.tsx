@@ -4,12 +4,12 @@ import { LayoutGrid, Settings, Sparkles } from 'lucide-react'
 import { useMode, useSettings } from '@/lib/settings'
 import { Button, Tip } from './ui'
 import { cn } from '@/lib/utils'
-import logoUrl from '@/assets/logo.png'
+import { BrandMark } from './BrandMark'
 
 export function Logo() {
   return (
     <Link to="/" className="flex items-center gap-2 text-ink-900">
-      <img src={logoUrl} alt="" className="size-7 shrink-0" />
+      <BrandMark className="size-8" />
       <span className="font-display text-[17px] font-bold tracking-tight">Caddie</span>
     </Link>
   )

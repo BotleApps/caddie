@@ -8,6 +8,7 @@ import { useTrip, useUi } from '@/lib/store'
 import { ACCEPT, MAX_ATTACHMENTS, processFile } from '@/lib/attachments'
 import { Button, Tip } from './ui'
 import { ChoiceCard } from './ChoiceCard'
+import { BrandMark } from './BrandMark'
 import { cn } from '@/lib/utils'
 
 type Row = { kind: 'msg'; m: ChatMessage } | { kind: 'acts'; items: ChatMessage[]; id: string }
@@ -45,13 +46,6 @@ function openChoiceId(messages: ChatMessage[]): string | null {
   }
   return null
 }
-
-export const Orb = ({ className }: { className?: string }) => (
-  <span className={cn('ai-orb relative inline-flex size-6 shrink-0 items-center justify-center rounded-full', className)}>
-    <span className="absolute inset-[2.5px] rounded-full bg-sand-50" />
-    <span className="relative size-1.5 rounded-full bg-ink-900" />
-  </span>
-)
 
 const asMeta = ({ images: _images, text: _text, ...meta }: AttachmentInput): Attachment => meta
 
@@ -285,7 +279,7 @@ export function ChatPanel({
     >
       <div className="flex h-10 shrink-0 items-center justify-between px-5">
         <Link to="/settings" className="flex min-w-0 items-center gap-2 text-xs text-ink-400 hover:text-ink-700">
-          <Orb className="size-4" />
+          <BrandMark className="size-4" />
           <span className="truncate font-mono">{model || 'no model set'}</span>
         </Link>
         <div className="flex items-center">
@@ -349,7 +343,7 @@ export function ChatPanel({
           )}
           {empty && (
             <div className="animate-rise pt-6">
-              <Orb className="size-9" />
+              <BrandMark className="size-9" />
               <h2 className="mt-4 font-display text-[26px] leading-tight font-bold text-ink-900">
                 {trip.destinations[0] ? `What should we plan for ${trip.destinations[0]}?` : 'Where do you want to go?'}
               </h2>
@@ -578,7 +572,7 @@ function Message({ message, first }: { message: ChatMessage; first: boolean }) {
   }
   return (
     <div className="flex animate-fade-in gap-3">
-      <div className="w-6 shrink-0 pt-0.5">{first && <Orb />}</div>
+      <div className="w-6 shrink-0 pt-0.5">{first && <BrandMark />}</div>
       <div className="prose-chat selectable min-w-0 flex-1 text-[15px] text-ink-800">
         <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown>
       </div>

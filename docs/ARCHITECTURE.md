@@ -306,7 +306,7 @@ Live scripts use a real model and need network access. Run them one at a time.
 - `electron-vite` builds the main, preload and renderer bundles into `out/`. The renderer uses React and Tailwind 4 plugins, with the `@` and `@shared` path aliases.
 - `electron-builder --mac --dir` produces `release/mac-arm64/Caddie.app`. `install:mac` re-signs it ad hoc and copies it to `/Applications`.
 - `postinstall` rebuilds `better-sqlite3` for Electron and runs `scripts/brand-electron.mjs`, which gives the dev binary the Caddie name and icon.
-- `npm run icon` generates the app icon (`scripts/make-icon.cjs`).
+- `magic-cove/` holds the approved SVG sources and exports. `npm run icon` syncs Midnight desktop icons and the Porcelain interface mark, including Windows ICO and Linux PNGs (`scripts/make-icon.cjs`). `npm run icon:generate` re-renders the SVGs before syncing.
 
 ## 14. Known limitations
 

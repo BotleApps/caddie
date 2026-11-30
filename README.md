@@ -1,5 +1,10 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./magic-cove/caddie-dark-mark-1024.png" type="image/png" />
+  <img src="./magic-cove/caddie-light-mark-1024.png" width="112" height="112" alt="Caddie Magic Cove icon" />
+</picture>
+
 # Caddie
 
 **Stop copying AI travel advice into spreadsheets.**
@@ -35,13 +40,11 @@ Most AI travel tools hand you a wall of text: *"Day 1: Visit the beach."* You st
 
 ## 🎬 See It in Action
 
-<!-- VIDEO SLOT — replace this block with the demo recording once produced.
-     Recommended: upload an .mp4 to a GitHub Release or the repo, then embed it here.
-     See docs/DEMO_SCRIPT.md for the exact shot list (2x speed, zoom, highlights). -->
+[**▶ Watch the 40-second app walkthrough**](docs/media/walkthrough.mp4) — a silent tour of planning, comparison, preparation, itinerary, budget, map, and the decision board.
 
-> **Demo video coming soon** — a 60-second walkthrough from an empty trip to a priced, mapped, ready-to-book package. See [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) for the recording plan.
+*Screenshots and video show the current app with illustrative demo data; prices are not live quotes.*
 
-| Compare options with your own weights | Get ready to go (passes, brief & packing) |
+| Compare options with your own weights | Packing and preparation checklist |
 | :---: | :---: |
 | ![Compare view](docs/media/compare.png) | ![Prepare tab](docs/media/prepare.png) |
 | **Day-by-day timeline with meals & clash checks** | **Full route plotted on a map** |
@@ -163,6 +166,8 @@ npm run dev
 | `npm run build` | Production bundle in `out/` |
 | `npm run typecheck` | Type-check the main and renderer code |
 | `npm run smoke` | Build, then run the end-to-end smoke test against a mock LLM |
+| `npm run screenshots` | Refresh the README screenshots using an isolated demo trip |
+| `npm run demo` | Refresh screenshots and record an MP4 walkthrough (requires FFmpeg) |
 | `npm run dist` | Build the macOS `.dmg` installer into `release/` |
 | `npm run dist:win` | Build the Windows `.exe` installer (run on Windows) |
 | `npm run dist:linux` | Build the Linux `.AppImage` (run on Linux) |

@@ -1,5 +1,22 @@
 # Caddie demo video — recording script
 
+## Current README walkthrough
+
+[Watch the recorded app tour](media/walkthrough.mp4). This silent, approximately
+40-second capture shows the current Magic Cove branding across the real app's
+home, trip, comparison, preparation, itinerary, budget, map and Classic board views.
+It uses the illustrative Goa fixture in `scripts/demo-trip.mjs`, with an isolated
+temporary profile and a local mock assistant.
+
+Regenerate the screenshots with `npm run screenshots`, or both the screenshots
+and MP4 with `npm run demo` (FFmpeg required). OpenFreeMap tiles require internet
+access. The capture checks rendered map pixels before saving, and waits for local
+fonts and images. Outputs are written to `docs/media/` only after the run succeeds.
+
+The shot list below describes a longer, live-research demo for a future recording.
+
+## Live-research recording plan
+
 A ~60-second walkthrough that shows Caddie going from an empty trip to a finished,
 bookable package. Goal: prove in under a minute that this *builds a plan*, not just chats.
 

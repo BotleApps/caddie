@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, ArrowUp, CalendarDays, FileText, Loader2, MapPin, Paperclip, PenLine, Plus, Sparkles, Trash2, Users, X } from 'lucide-react'
+import { ArrowRight, ArrowUp, CalendarDays, FileText, Loader2, MapPin, Paperclip, PenLine, Plus, Trash2, Users, X } from 'lucide-react'
 import { formatDateRange, formatMoney, travellerCount } from '@shared/domain'
 import type { AttachmentInput, ModelInfo, Trip } from '@shared/types'
 import { TopBar } from '@/components/TopBar'
+import { BrandMark } from '@/components/BrandMark'
 import { TripDialog } from '@/components/TripDialog'
 import { Button, Card, Tip } from '@/components/ui'
 import { ACCEPT, MAX_ATTACHMENTS, processFile } from '@/lib/attachments'
@@ -87,10 +88,7 @@ export default function HomePage() {
 
           {!ai && (
             <Card className="mt-8 flex items-center gap-5 overflow-hidden p-5">
-              <span className="ai-orb relative flex size-11 shrink-0 items-center justify-center rounded-full">
-                <span className="absolute inset-[4px] rounded-full bg-sand-50" />
-                <Sparkles className="relative size-4 text-ink-900" />
-              </span>
+              <BrandMark className="size-11" />
               <div className="flex-1">
                 <p className="font-semibold">Plan by chat instead</p>
                 <p className="text-sm text-ink-500">Connect an AI model and just describe your trip. It fills in the details, asks only what's missing, and researches real options.</p>

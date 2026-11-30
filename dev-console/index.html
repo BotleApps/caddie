@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Caddie · Dev Console</title>
+    <link rel="icon" type="image/png" href="/icon.png" />
     <style>
       :root {
         --bg: #0d1418;
@@ -41,8 +42,7 @@
       }
       header h1 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 10px; }
       header h1 .logo {
-        width: 26px; height: 26px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;
-        background: linear-gradient(135deg, var(--accent), #3b7cc4); font-size: 14px;
+        width: 32px; height: 32px; object-fit: contain;
       }
       header h1 .serif { font-family: 'New York', ui-serif, Georgia, serif; }
       .cwd { color: var(--muted); font-family: var(--mono); font-size: 12px; margin-top: 4px; }
@@ -125,7 +125,7 @@
   </head>
   <body>
     <header>
-      <h1><span class="logo">🧭</span><span class="serif">Caddie</span> · Dev Console</h1>
+      <h1><img class="logo" src="/brand.svg" alt="" /><span class="serif">Caddie</span> · Dev Console</h1>
       <div class="cwd" id="cwd"></div>
       <div class="status" id="status"></div>
       <div class="hint">

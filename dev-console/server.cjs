@@ -375,6 +375,15 @@ const server = http.createServer((req, res) => {
     });
   }
 
+  if (req.method === 'GET' && (url.pathname === '/icon.png' || url.pathname === '/brand.svg')) {
+    const icon = url.pathname === '/icon.png';
+    return fs.readFile(path.join(ROOT, 'resources', icon ? 'icon.png' : 'brand-dark.svg'), (err, data) => {
+      if (err) return json(res, 404, { error: 'Not found' });
+      res.writeHead(200, { 'Content-Type': icon ? 'image/png' : 'image/svg+xml' });
+      res.end(data);
+    });
+  }
+
   if (req.method === 'GET' && url.pathname === '/api/commands') {
     return json(res, 200, {
       cwd: ROOT,

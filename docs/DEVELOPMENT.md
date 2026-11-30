@@ -42,11 +42,31 @@ Keys are encrypted with `safeStorage` and stored in your macOS keychain. They ar
 | `npm start` | Previews the production build (`electron-vite preview`) |
 | `npm run typecheck` | Type-checks the Node side (`tsconfig.node.json`) and the web side (`tsconfig.web.json`) |
 | `npm run smoke` | Builds, then runs `scripts/smoke.mjs` against the built app |
+| `npm run screenshots` | Builds and recaptures all eight `docs/media/` screenshots using an isolated demo profile |
+| `npm run demo` | Captures the screenshots plus a silent MP4 walkthrough (requires FFmpeg and access to OpenFreeMap tiles) |
 | `npm run package` | Builds and produces `release/mac-arm64/Caddie.app` with electron-builder (`--mac --dir`) |
 | `npm run install:mac` | Packages, ad-hoc signs the app, and copies it to `/Applications/Caddie.app` |
-| `npm run icon` | Regenerates the app icon with `scripts/make-icon.cjs` |
+| `npm run icon` | Syncs the approved Magic Cove exports to all app assets; generates Windows ICO and Linux sizes |
+| `npm run icon:generate` | Renders the Magic Cove SVGs and syncs app assets (macOS, Python 3, `rsvg-convert`, `iconutil`) |
 | `npm run brand` | Re-applies the Caddie name and icon to the Electron dev binary |
 | `npm run console` | Starts the local developer console (see below) |
+
+### App icons
+
+`magic-cove/` is the source of truth for Caddie's artwork. Midnight is used for the
+desktop/Dock icon and favicon; Porcelain's transparent mark is used throughout the
+light app interface. The dark developer console uses the Midnight transparent mark.
+
+After updating the exported artwork, run `npm run icon`. It copies the approved
+PNGs, SVGs and ICNS into `resources/`, `src/renderer/src/assets/` and `build/`, and
+builds `build/icon.ico` plus `build/icons/linux/` from the supplied PNG sizes. It
+requires only Node.js and works on every development platform.
+
+To edit the artwork itself, update `magic-cove/caddie-dark.svg` and
+`magic-cove/caddie-light.svg`, then run `npm run icon:generate` on macOS. Install
+librsvg with `brew install librsvg` if needed. Run `npm run brand` afterward to
+refresh the development Electron bundle, and restart the app. Packaged apps use
+the new icons on the next package/build/install.
 
 ### Developer console
 
