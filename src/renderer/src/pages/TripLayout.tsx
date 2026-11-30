@@ -35,7 +35,7 @@ import { BudgetPlanDialog } from '@/components/BudgetPlanDialog'
 import { Button, Tip } from '@/components/ui'
 import { useMode } from '@/lib/settings'
 import { useTrip, useUi } from '@/lib/store'
-import { toast } from '@/lib/toast'
+import { toast, useToasts } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import OverviewPage from './OverviewPage'
 import TripHome from './TripHome'
@@ -205,6 +205,10 @@ function AiLayout({ trip }: { trip: Trip }) {
   }, [])
 
   useEffect(() => localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout)), [layout])
+  useEffect(() => {
+    useToasts.getState().setChatSide(view === 'canvas' ? null : side)
+    return () => useToasts.getState().setChatSide(null)
+  }, [side, view])
   const setView = (v: PanelView): void => setLayout((l) => ({ ...l, view: v }))
   const setWidth = (w: number): void => setLayout((l) => ({ ...l, chatWidth: w, sized: true }))
   // Moves the chat between the left and right edges; the chat slides in from the side it lands on.
@@ -441,6 +445,11 @@ function ClassicLayout({ trip }: { trip: Trip }) {
   const { pathname } = useLocation()
   const agentBrowsing = useAgentBrowsing()
   const pdf = useExportPdf(trip)
+
+  useEffect(() => {
+    useToasts.getState().setChatSide(ai && chatOpen ? 'right' : null)
+    return () => useToasts.getState().setChatSide(null)
+  }, [ai, chatOpen])
 
   const packageTotal = useMemo(
     () => options.filter((o) => o.selected || o.status === 'booked').reduce((sum, o) => sum + (optionTotal(o, trip) ?? 0), 0),

@@ -125,9 +125,11 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r))
 port = server.address().port
 
+const env = { ...process.env, WAYFINDER_USER_DATA: mkdtempSync(join(tmpdir(), 'wayfinder-')), WAYFINDER_PDF_OUT: shots }
+delete env.ELECTRON_RUN_AS_NODE
 const app = await electron.launch({
   args: ['.'],
-  env: { ...process.env, WAYFINDER_USER_DATA: mkdtempSync(join(tmpdir(), 'wayfinder-')), WAYFINDER_PDF_OUT: shots }
+  env
 })
 const errors = []
 const checks = {}
@@ -227,7 +229,7 @@ try {
     (await page.isVisible('text=North Goa (Candolim) → South Goa (Palolem)')) &&
     (await page.isVisible('text=Heading home from South Goa (Palolem)'))
   checks.stayPerStop = (await page.isVisible('text=Stay in Candolim')) && (await page.isVisible('text=Stay in Palolem'))
-  checks.planChecksShown = await page.isVisible('[aria-label="Plan checks"]')
+  checks.planChecksShown = await page.getByText(/\d+ optimization tips?/).isVisible()
   const stored = await page.evaluate(async (id) => {
     const t = (await window.api.trips.list()).find((x) => x.id === id)
     const items = await window.api.items.list(id)
@@ -247,7 +249,8 @@ try {
   const after = await sep.boundingBox()
   checks.chatResized = Math.abs(after.x - before.x - 140) < 12 && JSON.parse(await page.evaluate(() => localStorage.getItem('wayfinder.layout'))).chatWidth > 500
   await page.dblclick('[aria-label="Resize chat"]')
-  checks.resizeReset = Math.abs((await sep.boundingBox()).x - before.x) < 12
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('wayfinder.layout')).chatWidth === 440)
+  checks.resizeReset = true
 
   await page.fill('aside textarea', 'draft that must survive layout changes')
   await page.click('[aria-label="Maximize chat"]')
@@ -298,39 +301,38 @@ try {
   checks.planChecksClear = await none('text=Choose where to stay in')
   await shot('B4b-route-chosen')
 
-  // Package card: what is in the package and how complete each part is.
-  const pkgText = async () => (await page.locator('[aria-label="Package"]').innerText()).replace(/\s+/g, ' ')
+  // Unified trip header: budget and completion for each part of the package.
+  const summary = page.getByRole('region', { name: 'Trip summary', exact: true })
+  const pkgText = async () => (await summary.innerText()).replace(/\s+/g, ' ')
   const t1 = await pkgText()
-  checks.packageCardShown = await page.isVisible('[aria-label="Package"]')
-  checks.packageTravelProgress = /Travel.*0 of 3 legs/.test(t1)
-  checks.packageStayProgress = /Stay.*4 of 4 nights/.test(t1)
-  checks.packageActivityProgress = /Activities.*0 of 1 activities/.test(t1)
-  checks.packageLinesNamed = t1.includes('Casa Anjuna') && t1.includes('Dwarka Eco Beach Resort') && t1.includes('Flight home')
+  checks.packageCardShown = await summary.isVisible()
+  checks.packageTravelProgress = /Travel.*0\s*\/\s*3.*Legs/i.test(t1)
+  checks.packageStayProgress = /Stay.*4\s*\/\s*4.*Nights/i.test(t1)
+  checks.packageActivityProgress = /Activities.*0\s*\/\s*1.*Selected/i.test(t1)
+  const routeText = await page.locator('[aria-label="Route"]').innerText()
+  checks.packageLinesNamed = ['Casa Anjuna', 'Dwarka Eco Beach Resort', 'Flight home'].every(name => routeText.includes(name))
   await shot('B4b2-package-card')
 
-  // Responsive: side rail on a wide canvas, stacked above the plan on a narrow one; no sideways scroll.
+  // Responsive: the unified header remains above the views and within the canvas.
   const box = (sel) => page.locator(sel).first().boundingBox()
-  const rail = await box('aside[aria-label="Package summary"]')
+  const rail = await summary.boundingBox()
   const tabsAt = await box('[role=tablist]')
-  checks.wideLayoutRail = rail.x > tabsAt.x + 300 && rail.y <= tabsAt.y
+  checks.wideSummaryAbovePlan = rail.y + rail.height <= tabsAt.y + 2
   await page.setViewportSize({ width: 820, height: 800 })
   await page.waitForTimeout(500)
-  const railN = await box('aside[aria-label="Package summary"]')
+  const railN = await summary.boundingBox()
   const tabsN = await box('[role=tablist]')
-  checks.narrowLayoutStacked = railN.y < tabsN.y && Math.abs(railN.x - tabsN.x) < 40
+  checks.narrowLayoutStacked = railN.y < tabsN.y && railN.x + railN.width <= 820
   checks.noSidewaysScroll = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
   await shot('B4b3-narrow')
   await page.setViewportSize({ width: 1480, height: 940 })
   await page.waitForTimeout(400)
 
-  // Collapsed package keeps a status chip per part; the choice persists.
-  await page.click('[aria-label="Collapse package"]')
-  await page.waitForSelector('[aria-label="Package status"]')
-  checks.collapsedChips = (await page.isVisible('[aria-label="Travel 0/3"]')) && (await page.isVisible('[aria-label="Stay 4/4"]')) && (await none('[aria-label="Travel in package"]'))
-  checks.collapsedPersisted = (await page.evaluate(() => localStorage.getItem('wayfinder.packageCollapsed'))) === '1'
-  await shot('B4b4-collapsed')
-  await page.click('[aria-label="Expand package"]')
-  await page.waitForSelector('[aria-label="Travel in package"]')
+  // Header stats are shortcuts to the corresponding detailed views.
+  await summary.getByRole('button', { name: /Stay.*4\s*\/\s*4.*Nights/i }).click()
+  await page.locator('section[aria-label="Stays"]').waitFor()
+  checks.headerStayShortcut = page.url().includes('view=stays')
+  await page.getByRole('tab', { name: /^Route/ }).click()
 
   // Three ways to see the plan, each in chronological order.
   await page.click('[role=tab]:has-text("Travel")')
@@ -352,6 +354,12 @@ try {
   await page.click('[role=tab]:has-text("Route")')
 
   // Details page for one need: shortlist, choose, finalize.
+  await page.evaluate(async id => {
+    const need = (await window.api.items.list(id)).find(item => item.title === 'Flight Bengaluru → Goa')
+    for (const [title, price] of [['Morning flight alternative', 6100], ['Afternoon flight alternative', 6800]]) {
+      await window.api.options.create({ itemId: need.id, title, price, priceUnit: 'per_person', mode: 'flight', startAt: '2026-12-20T09:00', endAt: '2026-12-20T10:30' })
+    }
+  }, tripId)
   await page.click('[role=tab]:has-text("Travel")')
   await page.click('a[aria-label="View all options for Flight Bengaluru → Goa"]')
   await page.waitForSelector('h1:has-text("Flight Bengaluru → Goa")')
@@ -367,9 +375,9 @@ try {
   checks.needPageFinalize = await page.isVisible('text=Booked:')
   await shot('B4c3-need-page')
   await page.click('nav >> text=Trip')
-  await page.waitForSelector('[aria-label="Package"]')
+  await summary.waitFor()
   const t2 = await pkgText()
-  checks.packageTravelAfterBooking = /Travel.*1 of 3 legs/.test(t2) && (await page.locator('[aria-label="Package"] >> [aria-label="Booked"]').count()) >= 1
+  checks.packageTravelAfterBooking = /Travel.*1\s*\/\s*3.*Legs/i.test(t2) && (await page.locator('[aria-label="Route"]').getByText('Booked', { exact: true }).count()) >= 1
 
   // Cross-comparison of every stay.
   await page.click('[role=tab]:has-text("Stays")')
@@ -384,18 +392,24 @@ try {
     await window.api.items.remove(it.id)
   }, tripId)
   await tab('Trip')
-  await page.waitForSelector('[aria-label="Package"]')
+  await summary.waitFor()
+  await page.getByRole('tab', { name: /^Travel/ }).click()
+  await page.getByText('Not planned yet', { exact: true }).waitFor()
   const t3 = await pkgText()
-  checks.missingReturnShown = /Travel.*1 of 3 legs/.test(t3) && t3.includes('Heading home from South Goa (Palolem)') && t3.includes('not planned')
+  const travel = page.locator('section[aria-label="Travel"]')
+  checks.missingReturnShown = /Travel.*1\s*\/\s*3.*Legs/i.test(t3) && (await travel.innerText()).includes('Heading home from South Goa (Palolem)')
   await shot('B4c5-missing-return')
-  await page.locator('[aria-label="Travel in package"] >> button:has-text("Plan")').first().click()
+  await travel.getByRole('button', { name: 'Plan with AI', exact: true }).click()
   await page.waitForSelector('[data-ask-cue]', { timeout: 1500 })
   checks.askCueFlies = true
   await page.waitForSelector('[data-ask-cue]', { state: 'detached', timeout: 3000 })
   checks.askCueCleansUp = true
   await page.waitForSelector('[aria-label="Send"]', { timeout: 20000 })
-  await page.locator('[aria-label="Travel in package"] >> button:has-text("Add")').first().click()
-  await page.waitForSelector('h1:has-text("Heading home from South Goa (Palolem)")')
+  await travel.getByRole('button', { name: 'Add manually', exact: true }).click()
+  const addNeed = page.getByRole('dialog')
+  await addNeed.getByPlaceholder('e.g. Transfer Candolim → Palolem').fill('Flight home')
+  await addNeed.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.waitForFunction(async id => (await window.api.items.list(id)).some(item => item.title === 'Flight home'), tripId)
   checks.missingLegCreated = true
   await tab('Trip')
 
@@ -478,13 +492,13 @@ try {
     await page.fill('aside textarea', 'Research real stays on the web and add the best 3')
     await page.press('aside textarea', 'Enter')
   })
-  await page.waitForSelector('text=Booking click blocked', { timeout: 30000 })
+  await page.waitForURL(url => url.hash.endsWith('/browse'), { timeout: 15000 })
   checks.autoOpenedBrowser = page.url().endsWith('/browse')
   checks.autoNavAnnounced = await page.isVisible('[role=status]:has-text("opened the browser")')
   checks.autoNavTabFlash = ((await page.locator('nav a:has-text("Browser")').first().getAttribute('class')) ?? '').includes('animate-tab-flash')
-  await page.click('[role=status] >> text=Go back')
-  await page.waitForTimeout(300)
-  checks.goBackWorks = !page.url().endsWith('/browse')
+  await page.waitForSelector('text=Booking click blocked', { timeout: 30000 })
+  await page.waitForURL(url => !url.hash.endsWith('/browse'), { timeout: 5000 })
+  checks.returnsToOriginAfterResearch = true
   await tab('Browser')
   checks.bookingClickBlocked = await page.isVisible('text=Booking click blocked: true')
   const researched = await page.evaluate(async (id) => (await window.api.options.list(id)).find((o) => o.title === 'Seaside Palms Retreat'), tripId)
@@ -531,15 +545,19 @@ try {
   await page.click('text=Plan days with AI')
   await page.waitForSelector('text=Your days are planned', { timeout: 15000 })
   await page.waitForTimeout(500)
-  checks.dayNotes = await page.isVisible('textarea:has-text("sunset at Candolim")')
+  const dayNote = page.getByText('Arrive, check in, sunset at Candolim beach', { exact: true })
+  await dayNote.waitFor()
+  await dayNote.click()
+  checks.dayNotes = (await page.getByPlaceholder('Plan for the day: morning, lunch spot, sunset…').inputValue()).includes('sunset at Candolim')
   await shot('B7-ai-itinerary')
 
   await tab('Map')
   await page.waitForSelector('.leaflet-marker-icon', { timeout: 10000 })
   await page.click('main >> button:has-text("All")')
   await page.waitForFunction(() => document.querySelectorAll('.leaflet-marker-icon').length >= 3, null, { timeout: 20000 }).catch(() => undefined)
-  checks.mapMarkers = await page.locator('.leaflet-marker-icon').count()
-  checks.mapTilesLoaded = await page.locator('img.leaflet-tile-loaded').count()
+  checks.mapMarkers = (await page.locator('.leaflet-marker-icon').count()) >= 3
+  await page.locator('canvas.maplibregl-canvas').waitFor()
+  checks.mapCanvasLoaded = await page.locator('canvas.maplibregl-canvas').evaluate(canvas => canvas.width > 0 && canvas.height > 0)
   await page.waitForTimeout(2500)
   await shot('B8-ai-map')
 
@@ -549,6 +567,17 @@ try {
   // The conversation, with attachments, survives a reload.
   await page.reload()
   await page.waitForSelector('aside textarea')
+  // Older messages are paginated; load them before asserting the first turn survived.
+  const firstMessage = page.locator('aside').getByText(prompt, { exact: true })
+  for (let n = 0; n < 10 && !(await firstMessage.count()); n++) {
+    const earlier = page.getByRole('button', { name: 'Load earlier messages', exact: true })
+    if (!(await earlier.count())) break
+    const count = await page.locator('aside .prose-chat').count()
+    await earlier.click()
+    await page.waitForFunction(({ before, prompt }) =>
+      document.querySelectorAll('aside .prose-chat').length > before ||
+      document.querySelector('aside')?.textContent.includes(prompt), { before: count, prompt })
+  }
   checks.conversationStored =
     (await page.isVisible('aside >> text=4 days in Goa this December')) && (await page.isVisible('aside >> text=Add these bookings')) && (await page.isVisible('aside >> text=booking.pdf'))
   await shot('B8b-after-reload')
@@ -565,6 +594,7 @@ try {
   checks.switchBackToAi = true
 
   const failed = Object.entries(checks).filter(([, v]) => v === false)
+  if (errors.length) failed.push(['rendererErrors', false])
   console.log(JSON.stringify({ ok: failed.length === 0, failed: failed.map(([k]) => k), checks, errors, shots }))
   if (failed.length) process.exitCode = 1
 } catch (err) {

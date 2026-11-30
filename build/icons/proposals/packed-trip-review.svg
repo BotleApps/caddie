@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="800" viewBox="0 0 1200 800">
+  <rect width="1200" height="800" fill="#F6F5F2"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+    <text x="64" y="78" fill="#0A6F61" font-size="13" font-weight="600" letter-spacing="2.5">CADDIE / ICON PROPOSAL</text>
+    <text x="64" y="135" fill="#14171C" font-size="42" font-weight="600" letter-spacing="-1.5">Packed. Planned. Ready.</text>
+    <text x="64" y="170" fill="#6A707B" font-size="17">One complete trip, brought together.</text>
+
+    <image x="54" y="204" width="510" height="510" xlink:href="packed-trip-1024.png"/>
+
+    <rect x="620" y="236" width="516" height="204" rx="22" fill="#FFFFFF" stroke="#EBE9E4"/>
+    <image x="656" y="264" width="128" height="128" xlink:href="packed-trip-128.png"/>
+    <image x="831" y="296" width="64" height="64" xlink:href="packed-trip-64.png"/>
+    <image x="955" y="312" width="32" height="32" xlink:href="packed-trip-32.png"/>
+    <image x="1059" y="320" width="16" height="16" xlink:href="packed-trip-16.png"/>
+    <g fill="#6A707B" font-size="12" text-anchor="middle">
+      <text x="720" y="416">128 px</text>
+      <text x="863" y="416">64 px</text>
+      <text x="971" y="416">32 px</text>
+      <text x="1067" y="416">16 px</text>
+    </g>
+
+    <rect x="620" y="460" width="516" height="204" rx="22" fill="#20242B"/>
+    <image x="656" y="488" width="128" height="128" xlink:href="packed-trip-128.png"/>
+    <image x="831" y="520" width="64" height="64" xlink:href="packed-trip-64.png"/>
+    <image x="955" y="536" width="32" height="32" xlink:href="packed-trip-32.png"/>
+    <image x="1059" y="544" width="16" height="16" xlink:href="packed-trip-16.png"/>
+    <g fill="#C3C6CD" font-size="12" text-anchor="middle">
+      <text x="720" y="640">128 px</text>
+      <text x="863" y="640">64 px</text>
+      <text x="971" y="640">32 px</text>
+      <text x="1067" y="640">16 px</text>
+    </g>
+    <text x="620" y="702" fill="#6A707B" font-size="13">Actual-size previews on light and dark surfaces</text>
+    <path d="M 64 746 H 1136" stroke="#DCD9D1"/>
+    <text x="64" y="776" fill="#6A707B" font-size="12">Ocean teal · Warm ivory · Coral</text>
+    <text x="1136" y="776" fill="#6A707B" font-size="12" text-anchor="end">Design preview · Pending approval</text>
+  </g>
+</svg>

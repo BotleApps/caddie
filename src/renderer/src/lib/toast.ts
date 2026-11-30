@@ -17,6 +17,8 @@ export interface Toast extends ToastOptions {
 
 interface ToastState {
   toasts: Toast[]
+  chatSide: 'left' | 'right' | null
+  setChatSide: (side: 'left' | 'right' | null) => void
   push: (title: string, options?: ToastOptions) => number
   dismiss: (id: number) => void
 }
@@ -25,6 +27,8 @@ let nextId = 1
 
 export const useToasts = create<ToastState>((set, get) => ({
   toasts: [],
+  chatSide: null,
+  setChatSide: (side) => set({ chatSide: side }),
   push: (title, options = {}) => {
     const id = nextId++
     const toast: Toast = { ...options, id, title, tone: options.tone ?? 'info' }

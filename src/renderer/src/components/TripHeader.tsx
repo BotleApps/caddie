@@ -112,7 +112,7 @@ export function TripHeader({
   const statUnit: Record<'transport' | 'stay' | 'activity', string> = { transport: 'Legs', stay: 'Nights', activity: 'Selected' }
 
   return (
-    <div className="animate-rise overflow-hidden rounded-3xl bg-white shadow-card ring-1 ring-sand-200">
+    <section aria-label="Trip summary" className="animate-rise overflow-hidden rounded-3xl bg-white shadow-card ring-1 ring-sand-200">
       {/* Title + status + pills */}
       <div className="flex flex-col gap-4 px-6 pt-6 pb-5 @3xl:flex-row @3xl:items-start @3xl:justify-between">
         <div className="min-w-0">
@@ -239,6 +239,6 @@ export function TripHeader({
           </div>
         </div>
       )}
-    </div>
+    </section>
   )
 }

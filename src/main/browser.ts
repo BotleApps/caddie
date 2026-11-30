@@ -129,14 +129,14 @@ const READ_SCRIPT = (offset: number, max: number, links: boolean): string => `((
     const c = [];
     const add = (u, w) => { if (u && /^https?:/.test(u)) c.push({ u, w }); };
     for (const part of (i.srcset || i.getAttribute('data-srcset') || '').split(',')) {
-      const [u, d = ''] = part.trim().split(/\s+/);
+      const [u, d = ''] = part.trim().split(/\\s+/);
       const n = parseFloat(d) || 1;
       add(u, d.endsWith('x') ? n * (i.naturalWidth || 1) : n);
     }
     add(i.currentSrc || i.src, i.naturalWidth || 0);
     for (const a of ['data-src', 'data-original', 'data-lazy-src', 'data-zoom-image', 'data-full']) add(i.getAttribute(a), 0);
     const link = i.closest('a[href]');
-    if (link && /\.(jpe?g|png|webp)(\?|$)/i.test(link.href)) add(link.href, 1e6);
+    if (link && /\\.(jpe?g|png|webp)(\\?|$)/i.test(link.href)) add(link.href, 1e6);
     c.sort((a, b) => b.w - a.w);
     return c[0] ? c[0].u : null;
   };
@@ -219,7 +219,7 @@ const CLICK_PHOTO_SCRIPT = (url: string): string => `(() => {
   const hit = (window.__wayPhotos || []).find(x => x.url === want);
   if (!hit) return { error: 'That photo is not on this page. Read the page first.' };
   const target = hit.el.closest('a[href]') || hit.el;
-  if (target.tagName === 'A' && /\.(jpe?g|png|webp)(\?|$)/i.test(target.href)) return { direct: target.href };
+  if (target.tagName === 'A' && /\\.(jpe?g|png|webp)(\\?|$)/i.test(target.href)) return { direct: target.href };
   target.scrollIntoView({ block: 'center' });
   target.click();
   return { clicked: true };

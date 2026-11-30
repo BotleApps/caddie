@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <title>Caddie — packed and ready</title>
+  <desc>A warm ivory travel case with a flowing teal checkmark and coral luggage tag on an ocean-teal app tile.</desc>
+  <defs>
+    <linearGradient id="ocean" x1="64" y1="64" x2="960" y2="960" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#12A58F"/>
+      <stop offset="1" stop-color="#0A6F61"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="326" y1="336" x2="690" y2="760" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFEF9"/>
+      <stop offset="1" stop-color="#EFECE3"/>
+    </linearGradient>
+    <linearGradient id="coral" x1="652" y1="352" x2="725" y2="484" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF875F"/>
+      <stop offset="1" stop-color="#FF6B45"/>
+    </linearGradient>
+    <filter id="tile-shadow" x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="18" stdDeviation="15" flood-color="#073E37" flood-opacity=".18"/>
+    </filter>
+    <filter id="case-shadow" x="168" y="188" width="708" height="656" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#04483E" flood-opacity=".24"/>
+    </filter>
+    <filter id="tag-shadow" x="605" y="304" width="172" height="232" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#524031" flood-opacity=".14"/>
+    </filter>
+  </defs>
+
+  <!-- Insets preserve a normal optical size alongside other desktop icons. -->
+  <g filter="url(#tile-shadow)">
+    <rect x="64" y="64" width="896" height="896" rx="204" fill="url(#ocean)"/>
+    <rect x="65.5" y="65.5" width="893" height="893" rx="202.5" stroke="#FFFFFF" stroke-opacity=".18" stroke-width="3"/>
+  </g>
+
+  <!-- One travel case: the app assembles the separate parts into one trip. -->
+  <g filter="url(#case-shadow)">
+    <path d="M 424 350 V 306 C 424 280 443 261 469 261 H 555 C 581 261 600 280 600 306 V 350"
+      stroke="#F6F5F2" stroke-width="40"/>
+    <rect x="234" y="338" width="556" height="404" rx="91" fill="url(#paper)"/>
+    <rect x="235.5" y="339.5" width="553" height="401" rx="89.5" stroke="#FFFFFF" stroke-opacity=".65" stroke-width="3"/>
+  </g>
+
+  <!-- A custom, continuous check: a planned journey, ready for departure. -->
+  <path d="M 379 533 C 416 545 445 577 471 614 C 508 557 563 503 631 478"
+    stroke="#0A7C6B" stroke-width="47" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- One luggage-tag accent, kept large enough to survive reduction. -->
+  <g filter="url(#tag-shadow)">
+    <path d="M 656 338 H 716 V 436 Q 716 446 707 453 L 686 471 L 665 453 Q 656 446 656 436 Z"
+      fill="url(#coral)"/>
+  </g>
+</svg>

@@ -9,12 +9,13 @@ const ICON_STYLE: Record<ToastTone, string> = {
   error: 'bg-coral-500 text-white'
 }
 
-/** Stack of toasts pinned to the bottom right. */
+/** Stack of toasts — appears on the opposite bottom corner from the assistant panel. */
 export function Toaster() {
   const toasts = useToasts((s) => s.toasts)
   const dismiss = useToasts((s) => s.dismiss)
+  const chatSide = useToasts((s) => s.chatSide)
   return (
-    <div className="pointer-events-none fixed right-6 bottom-6 z-[70] flex w-[420px] max-w-[calc(100vw-3rem)] flex-col items-end gap-3">
+    <div className={cn('pointer-events-none fixed bottom-6 z-[70] flex w-[420px] max-w-[calc(100vw-3rem)] flex-col items-end gap-3', chatSide === 'right' ? 'left-6' : 'right-6')}>
       {toasts.map((t) => (
         <ToastCard key={t.id} toast={t} onDismiss={() => dismiss(t.id)} />
       ))}

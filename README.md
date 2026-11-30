@@ -204,6 +204,7 @@ Each platform's installer is built on its own runner (you can't build a Windows 
 * [Architecture](docs/ARCHITECTURE.md) — process model, data model, assistant engine, security and build
 * [Signing & notarizing](docs/SIGNING.md) — produce signed, trusted installers
 * [Demo script](docs/DEMO_SCRIPT.md) — the walkthrough recording plan
+* [Launch kit](launch/README.md) — researched platform-specific posts, assets and launch sequence
 * [Contributing](CONTRIBUTING.md) — how to get set up and the checks to run
 
 ---
