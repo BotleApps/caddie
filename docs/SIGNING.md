@@ -100,4 +100,12 @@ Leave them unset for a quick unsigned local build (`npm run dist`).
 
 The installed electron-builder version accepts `mac.notarize` as a boolean. The older `--config.mac.notarize.teamId=...` option is invalid for this version; provide the Team ID through `APPLE_TEAM_ID` instead. The local command notarizes the app; the release workflow separately notarizes/staples the DMG containers as well.
 
+## If Apple reports an invalid Developer ID signature
+
+Check the certificate type, not just whether signing ran. The first credential-enabled diagnostic selected an **Apple Distribution** identity and Apple rejected the archive. Apple Distribution is not the certificate for outside-App-Store DMG distribution.
+
+Create/install **Developer ID Application** in Apple's developer certificate portal. In Keychain Access → My Certificates, export that exact certificate with its matching private key as a new P12. Replace `MAC_CSC_LINK` with the new file's Base64 contents and replace `MAC_CSC_KEY_PASSWORD` if the export password changed. The three Apple account secrets can remain unchanged if they refer to the same team/account.
+
+The macOS job now inspects the P12's public leaf certificate before dependency installation: it requires the Developer ID Application subject and the matching Team ID. This catches the wrong type early; it does not substitute for Apple's trust/notarization checks. Do not revoke an existing Apple Distribution certificate merely to fix this—other apps may use it.
+
 Never paste private keys, export passwords or Apple passwords into chat, commit them, or include them in logs. Add them directly in GitHub's Actions secret settings. Merely changing a version/tag or rerunning a job cannot manufacture a Developer ID certificate.
