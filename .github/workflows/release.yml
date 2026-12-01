@@ -1,70 +1,184 @@
 name: Release
 
-# Build installers for macOS, Windows and Linux and attach them to a GitHub Release.
-# Triggers when you push a version tag, e.g.  git tag v0.1.0 && git push origin v0.1.0
-# You can also run it by hand from the Actions tab (workflow_dispatch).
-
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: Platforms to build (mac is the signing diagnostic)
+        type: choice
+        options: [mac, all]
+        default: mac
+      publish:
+        description: Publish only from a matching version tag; leave false for diagnostics
+        type: boolean
+        default: false
 
 permissions:
-  contents: write # needed to create the Release and upload assets
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest
-            platform: mac
-          - os: windows-latest
-            platform: win
-          - os: ubuntu-latest
-            platform: linux
-    runs-on: ${{ matrix.os }}
-
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      publish: ${{ steps.plan.outputs.publish }}
+      version: ${{ steps.plan.outputs.version }}
     steps:
-      - name: Check out the code
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build renderer and main bundles
-        run: npm run build
-
-      - name: Build and publish installer
-        # electron-builder reads the signing env vars below. If a secret is empty
-        # (not configured yet), the build produces an UNSIGNED installer instead of
-        # failing — so this works before you add certificates. On macOS, notarization
-        # is turned on only when APPLE_TEAM_ID is present, so unsigned builds still work.
-        shell: bash
+          node-version: 24
+      - name: Validate version, publication mode and platform plan
+        id: plan
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # --- macOS signing + notarization (optional) ---
-          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}                 # base64 of your Developer ID .p12 certificate
-          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }} # the .p12 export password
+          PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+          PLATFORMS: ${{ inputs.platforms || 'all' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$PUBLISH" = true ] && [ "$GITHUB_REF" != "refs/tags/v$VERSION" ]; then
+            echo "::error::Publishing requires tag v$VERSION; branch diagnostics must use publish=false."
+            exit 1
+          fi
+          if [ "$PLATFORMS" = mac ]; then
+            MATRIX='{"include":[{"os":"macos-latest","platform":"mac"}]}'
+          else
+            MATRIX='{"include":[{"os":"macos-latest","platform":"mac"},{"os":"windows-latest","platform":"win"},{"os":"ubuntu-latest","platform":"linux"}]}'
+          fi
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Require macOS signing and notarization credentials
+        env:
+          MAC_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          MAC_CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          # --- Windows signing (optional) ---
+        run: node scripts/check-release-secrets.mjs
+
+  build:
+    needs: preflight
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.preflight.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Validate Developer ID certificate before building
+        if: matrix.platform == 'mac'
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: node scripts/check-mac-certificate.mjs
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck and test
+        run: npm run typecheck && npm test
+      - name: Build application
+        run: npm run build
+      - name: Build installers without publishing
+        shell: bash
+        env:
+          CSC_LINK: ${{ matrix.platform == 'mac' && secrets.MAC_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ matrix.platform == 'mac' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ matrix.platform == 'mac' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ matrix.platform == 'mac' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ matrix.platform == 'mac' && secrets.APPLE_TEAM_ID || '' }}
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
         run: |
-          EXTRA=""
-          if [ "${{ matrix.platform }}" = "mac" ] && [ -n "$APPLE_TEAM_ID" ]; then
-            # Notarize only when Apple credentials are configured.
-            EXTRA="--config.mac.notarize.teamId=$APPLE_TEAM_ID"
+          set -euo pipefail
+          if [ "${{ matrix.platform }}" = mac ]; then
+            npx electron-builder --mac --publish never --config.mac.forceCodeSigning=true --config.mac.notarize=true --config.dmg.sign=true
+          else
+            npx electron-builder --${{ matrix.platform }} --publish never
           fi
-          npx electron-builder --${{ matrix.platform }} --publish always $EXTRA
+      - name: Notarize and staple each signed DMG
+        if: matrix.platform == 'mac'
+        shell: bash
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          DMGS=(release/*.dmg)
+          if [ "${#DMGS[@]}" -ne 2 ]; then
+            echo "::error::Expected Apple Silicon and Intel DMGs."
+            exit 1
+          fi
+          for DMG in "${DMGS[@]}"; do
+            RESULT=$(mktemp "$RUNNER_TEMP/notary-result.XXXXXX")
+            xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait --timeout 30m --output-format json > "$RESULT"
+            if [ "$(jq -r '.status' "$RESULT")" != Accepted ]; then
+              echo "::error::Apple rejected $(basename "$DMG")."
+              cat "$RESULT"
+              exit 1
+            fi
+            xcrun stapler staple "$DMG"
+          done
+      - name: Verify Developer ID signatures, Gatekeeper and stapled tickets
+        if: matrix.platform == 'mac'
+        shell: bash
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: bash scripts/verify-mac-release.sh
+      - name: Save verified installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.platform }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            release/*.dmg
+            release/*.exe
+            release/*.AppImage
+            release/mac-verification.txt
 
+  publish:
+    needs: [preflight, build]
+    if: needs.preflight.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installers-*
+          path: installers
+          merge-multiple: true
+      - name: Publish only after every requested build passed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.preflight.outputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --json isDraft --jq .isDraft > release-state.txt 2>/dev/null; then
+            if [ "$(cat release-state.txt)" != true ]; then
+              echo "::error::Refusing to overwrite an already published release. Use a new version."
+              exit 1
+            fi
+          else
+            gh release create "$TAG" --verify-tag --draft --title "Caddie $TAG" --generate-notes
+          fi
+          gh release upload "$TAG" installers/* --clobber
+          gh release edit "$TAG" --draft=false

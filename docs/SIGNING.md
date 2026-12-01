@@ -1,6 +1,17 @@
 # Signing & notarizing releases
 
-Installers built by [`.github/workflows/release.yml`](../.github/workflows/release.yml) are **unsigned by default**, which makes macOS and Windows show a warning on first launch. To ship a clean, trusted download you sign (and on macOS, notarize) them. The GitHub Actions workflow already reads the right credentials from repository secrets — your job is to create those credentials and paste them in.
+The release workflow requires **Developer ID signing and Apple notarization for macOS**. Missing credentials stop the preflight; it will not silently publish an unsigned DMG. Windows signing remains optional. Local development builds can still be unsigned/ad-hoc signed and must not be advertised as trusted public downloads.
+
+## Release sequence with protected main
+
+1. Merge the release-preparation PR through the normal review process. Do not bypass branch protection.
+2. Configure the five macOS Actions secrets below. Organization secrets must explicitly allow this repository.
+3. Run **Actions → Release → Run workflow** on the merged `main`, using `platforms=mac` and `publish=false`. This builds and verifies both architectures without creating a GitHub Release. A branch can also be used for diagnostics before merging.
+4. Inspect the successful run's `installers-mac` artifact and `mac-verification.txt`. The app and each DMG must have Developer ID signatures from your Team ID, accepted Gatekeeper assessments and valid stapled tickets.
+5. Only after that succeeds, create and push a new tag matching `package.json`, for example `v0.2.1`. Do not move/reuse `v0.2.0`.
+6. The tag builds all platforms and publishes only after the requested builds pass. Installers are uploaded to a draft before it is made public. Manual publication also requires the matching tag; a branch cannot publish.
+
+The first run is **not supposed to fail**. Failures indicate unmet prerequisites or a build problem. GitHub billing/spending restrictions can prevent any runner from starting and cannot be fixed by changing application code. Resolve those in organization billing/Actions settings before rerunning.
 
 These steps require **your** Apple Developer and/or Windows signing accounts. They can't be automated for you: the certificates are tied to a private key that must be generated under your account, and every page needs your authenticated login.
 
@@ -42,9 +53,9 @@ In GitHub: **Settings → Secrets and variables → Actions → New repository s
 | `APPLE_APP_SPECIFIC_PASSWORD` | the password from step 2 |
 | `APPLE_TEAM_ID` | the Team ID from step 3 |
 
-That's it. On the next tagged release the workflow signs with your Developer ID and notarizes automatically (it only notarizes when `APPLE_TEAM_ID` is present). The first notarization can take a few minutes while Apple processes the upload.
+The preflight checks presence, not validity. The macOS job forces signing, notarizes/staples the app with electron-builder, explicitly signs and notarizes/staples each DMG, and verifies signatures, Team ID and Gatekeeper before uploading artifacts. Notarization can take several minutes.
 
-> **App ID note:** the bundle identifier is `com.wayfinder.app` (in `package.json` → `build.appId`). Notarization does not require you to pre-register an explicit App ID for a Developer-ID-distributed app, but if you prefer, register `com.wayfinder.app` under **Identifiers** in the developer portal. Change `build.appId` first if you want a different identifier.
+> **App ID note:** the bundle identifier is `com.caddie.app` (`package.json` → `build.appId`). Developer ID notarization does not require a separately registered explicit App ID.
 
 ---
 
@@ -82,7 +93,19 @@ The same env vars work locally if you ever want to sign without CI:
 export CSC_LINK=$(base64 -i Certificates.p12)
 export CSC_KEY_PASSWORD='...'
 export APPLE_ID='...' APPLE_APP_SPECIFIC_PASSWORD='...' APPLE_TEAM_ID='...'
-npm run dist -- --config.mac.notarize.teamId="$APPLE_TEAM_ID"
+npm run dist -- --config.mac.forceCodeSigning=true --config.mac.notarize=true --config.dmg.sign=true
 ```
 
 Leave them unset for a quick unsigned local build (`npm run dist`).
+
+The installed electron-builder version accepts `mac.notarize` as a boolean. The older `--config.mac.notarize.teamId=...` option is invalid for this version; provide the Team ID through `APPLE_TEAM_ID` instead. The local command notarizes the app; the release workflow separately notarizes/staples the DMG containers as well.
+
+## If Apple reports an invalid Developer ID signature
+
+Check the certificate type, not just whether signing ran. The first credential-enabled diagnostic selected an **Apple Distribution** identity and Apple rejected the archive. Apple Distribution is not the certificate for outside-App-Store DMG distribution.
+
+Create/install **Developer ID Application** in Apple's developer certificate portal. In Keychain Access → My Certificates, export that exact certificate with its matching private key as a new P12. Replace `MAC_CSC_LINK` with the new file's Base64 contents and replace `MAC_CSC_KEY_PASSWORD` if the export password changed. The three Apple account secrets can remain unchanged if they refer to the same team/account.
+
+The macOS job now inspects the P12's public leaf certificate before dependency installation: it requires the Developer ID Application subject and the matching Team ID. This catches the wrong type early; it does not substitute for Apple's trust/notarization checks. Do not revoke an existing Apple Distribution certificate merely to fix this—other apps may use it.
+
+Never paste private keys, export passwords or Apple passwords into chat, commit them, or include them in logs. Add them directly in GitHub's Actions secret settings. Merely changing a version/tag or rerunning a job cannot manufacture a Developer ID certificate.
