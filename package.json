@@ -1,7 +1,7 @@
 {
   "name": "my-vacation-assistant",
   "productName": "Caddie",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Local-first, AI-powered vacation planning assistant",
   "license": "Apache-2.0",
   "author": "Siva Kumar Vemula",
