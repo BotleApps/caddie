@@ -1,0 +1,93 @@
+{
+  "width": 1680,
+  "height": 1050,
+  "prompt": "Plan 4 nights in Goa from Bengaluru, 20–24 December. Two adults, one child and my dad. Budget ₹1.8 lakh. Beach time, easy walks and family stays.",
+  "closingPrompt": "Choose the recommended options. Build the itinerary and a packing checklist.",
+  "disclosure": "Guided demo • illustrative data • timings edited",
+  "markers": [
+    {
+      "name": "home",
+      "at": 0.11
+    },
+    {
+      "name": "typing",
+      "at": 0.811
+    },
+    {
+      "name": "prompt-complete",
+      "at": 7.576
+    },
+    {
+      "name": "submitted",
+      "at": 8.72
+    },
+    {
+      "name": "brief",
+      "at": 8.736
+    },
+    {
+      "name": "route",
+      "at": 10.27
+    },
+    {
+      "name": "stays",
+      "at": 11.903
+    },
+    {
+      "name": "flights",
+      "at": 13.435
+    },
+    {
+      "name": "activities",
+      "at": 14.919
+    },
+    {
+      "name": "options-ready",
+      "at": 18.378
+    },
+    {
+      "name": "compare",
+      "at": 20.225
+    },
+    {
+      "name": "choice",
+      "at": 22.457
+    },
+    {
+      "name": "follow-up",
+      "at": 24.273
+    },
+    {
+      "name": "assemble",
+      "at": 27.455
+    },
+    {
+      "name": "package-ready",
+      "at": 30.571
+    },
+    {
+      "name": "budget",
+      "at": 32.833
+    },
+    {
+      "name": "itinerary",
+      "at": 36.767
+    },
+    {
+      "name": "prepare",
+      "at": 40.766
+    },
+    {
+      "name": "checklist-tick",
+      "at": 44.674
+    },
+    {
+      "name": "final-plan",
+      "at": 46.352
+    },
+    {
+      "name": "end",
+      "at": 49.073
+    }
+  ]
+}

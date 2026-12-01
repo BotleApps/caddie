@@ -4,7 +4,7 @@ Research: R8. **Product/Page voice**, suitable for a Caddie or maker-project ann
 
 ## Main announcement
 
-Attach `docs/media/walkthrough.mp4` natively. Keep the repository link in the post; do not assume moving it to a comment improves reach.
+Upload the [30s horizontal launch video](../media/videos/caddie-launch-30s-horizontal.mp4) natively. The [30s square version](../media/videos/caddie-launch-30s-square.mp4) is an alternative, not an additional attachment. Keep the repository link in the post; do not assume moving it to a comment improves reach.
 
 ```text
 A travel plan should still be useful after the chat ends.
@@ -25,9 +25,9 @@ AI can help research in the built-in browser and update the plan. Classic mode l
 
 Trip data is stored locally in SQLite. You choose the AI provider, and hosted model usage may have its own cost. Caddie helps organise the decisions; you make the bookings.
 
-The source, setup instructions and a 40-second walkthrough are now on GitHub. This is a source-first launch, currently tested on macOS. Public installers have not been published yet.
+The source, setup instructions and repository demo are on GitHub. This is a source-first launch, currently tested on macOS. Public installers have not been published yet.
 
-The demo below uses illustrative data to show how the workflow fits together.
+Watch the brief being typed, the plan taking shape, a stay being chosen and the budget, itinerary and checklist coming together. This is a guided demo with staged responses, illustrative prices and edited timings, not a live-price search.
 
 Explore Caddie: https://github.com/BotleApps/caddie
 
@@ -43,7 +43,7 @@ Feedback and reproducible issues: https://github.com/BotleApps/caddie/issues
 
 ## Follow-up · comparison view
 
-Attach `docs/media/compare.png`.
+Attach the [comparison feature graphic](../media/images/linkedin-compare.png). Alt text: “Caddie stay comparison with sample prices and priorities, under the headline Three stays. One clearer decision.”
 
 ```text
 The difficult part of a trip often starts after you have found three good options.
@@ -60,3 +60,10 @@ Source and demo: https://github.com/BotleApps/caddie
 
 The screenshot uses illustrative data, not live hotel quotes.
 ```
+
+## Other ready-to-use pairings
+
+- Workflow explainer: [LinkedIn workflow graphic](../media/images/linkedin-workflow.png).
+- Budget-focused follow-up: [LinkedIn budget graphic](../media/images/linkedin-budget.png).
+- A longer native demo: [60s horizontal walkthrough](../media/videos/caddie-walkthrough-60s-horizontal.mp4), replacing the launch attachment when a deeper explanation is wanted.
+- All videos use ambient music and promotional text with no voiceover. Use the [silent 30s horizontal version](../media/videos/caddie-launch-30s-horizontal-silent.mp4) only when silence is intentional; do not describe the default export as silent.

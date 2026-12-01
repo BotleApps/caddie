@@ -2,6 +2,8 @@
 
 Research: R15. This is a separate technical angle, not a duplicate of the DEV article. Review it as the maintainer before publishing. Suggested tags: Electron, React, SQLite, Open Source.
 
+Cover: [launch hero](../media/images/launch-hero.png). Inline comparison: [comparison gallery frame](../media/images/product-hunt-compare.png). To illustrate Classic mode, use the [real board screenshot](../../docs/media/board.png); the guided video does not show a mode-switch sequence. Use [image alt text](../media/images.json) for exported graphics.
+
 ## Article
 ```text
 Title: One trip, two interfaces: keeping manual planning useful in an AI app
@@ -54,3 +56,5 @@ The design question I'd like feedback on: when an assistant can edit a complex o
 
 Disclosure: drafted with AI assistance from the project's source and documentation.
 ```
+
+Optional demo embed: [60s horizontal walkthrough](../media/videos/caddie-walkthrough-60s-horizontal.mp4), after upload to a supported host. Caption it as a guided demo with staged responses, illustrative prices and edited timings. Keep claims about shared calculations and manual editing grounded in the source; the video is not a model-performance test.

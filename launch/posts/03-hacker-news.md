@@ -26,6 +26,8 @@ The source is Apache-2.0. The repo has local setup instructions and a short demo
 
 The app helps organise decisions; it does not book or pay. Prices and recommendations still need checking with providers.
 
+The accompanying workflow video uses staged local responses and sample options, with edited timings. It demonstrates the interface and structured updates, not live search quality or model performance.
+
 I'd welcome feedback on the data model, the boundary between the assistant and manual editing, and setup friction for a source-first desktop app.
 ```
 
@@ -35,3 +37,7 @@ The current implementation combines a React workbench, local SQLite and a Chromi
 ```
 
 Avoid coordinated upvotes, a marketing-only landing page, and calling a minor version bump a new Show HN. Do not repost solely because an earlier submission received little attention.
+
+## Media placement
+
+Keep the submission URL as the runnable repository. The [90s horizontal demo](../media/videos/caddie-extended-90s-horizontal.mp4) can support the README or a hosted demo page **after it is actually uploaded**. Use the [launch hero](../media/images/launch-hero.png) as an optional README visual. HN has no native attachment step here; do not replace the trial path with a local gallery link.

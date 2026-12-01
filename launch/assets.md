@@ -1,5 +1,46 @@
 # Asset map
 
+## Completed launch media kit
+
+The expanded kit is in [`media/`](media/README.md), with a visual gallery at [`media/index.html`](media/index.html): 23 graphics, eight 15–90 second video cuts, silent versions, WebM exports and a GIF teaser. Horizontal, vertical and square layouts are included. Editable source and the saved guided recording are in [`media-studio/`](media-studio/README.md).
+
+These new videos include prompt typing, visible staged planning progress, comparison and selection, connected planning views and a Magic Cove ending. They are labeled as guided demos with illustrative data and edited timings; they are not live-price searches.
+
+## Channel-by-channel pairings
+
+Paths refer to finished local files. Upload them in the publishing flow; do not paste a filesystem path as a public link. Follow each [draft's](README.md) detailed instructions. Image descriptions are in [images.json](media/images.json).
+
+| Channel | Primary attachment | Secondary / follow-up |
+| --- | --- | --- |
+| Product Hunt | `media/images/product-hunt-{trip,compare,itinerary,prepare}.png`, in order | 60s horizontal walkthrough, if supported |
+| DevHunt | Launch hero, only after fit confirmation | Comparison gallery frame and 60s walkthrough |
+| Show HN | Repository URL; no native attachment | 90s horizontal demo in README/hosted page after upload |
+| Reddit | 30s horizontal launch for SideProject if allowed | Hero for opensource; actual Classic board or explicitly staged demo for LocalLLaMA |
+| LinkedIn | `media/videos/caddie-launch-30s-horizontal.mp4` | `media/images/linkedin-{compare,budget,workflow}.png`; square video alternative |
+| Instagram | `media/videos/caddie-launch-30s-vertical.mp4` + `media/images/reel-cover-prompt.png` | Six numbered carousel cards; three numbered Stories |
+| X | 30s horizontal launch on standalone/thread post 1 | Comparison gallery frame; 15s horizontal promo or 6s GIF |
+| Threads | 30s vertical launch | Comparison gallery frame |
+| Bluesky | Launch hero | LinkedIn workflow graphic |
+| Mastodon | Launch hero with alt text | `docs/media/board.png` for Classic follow-up; check instance limits |
+| Indie Hackers | 60s horizontal walkthrough if supported | Workflow graphic for image-only publication |
+| DEV | Launch hero cover | Workflow graphic; 60s demo after supported hosting |
+| Hashnode | Launch hero cover | Comparison gallery frame and actual Classic board |
+| YouTube | 90s horizontal demo + `media/images/youtube-prompt.png` | Separate 30s vertical Short; `youtube-choice.png` alternative thumbnail |
+| TikTok | 30s vertical launch + reel cover | 15s promo or 60s vertical walkthrough |
+| Facebook | 30s square launch on Page | Launch hero for a relevant group |
+| Peerlist | Trip and Compare gallery frames | 30s horizontal launch if supported |
+| Uneed | Launch hero and Trip gallery frame | 30s horizontal launch if supported |
+| BetaList | Launch hero and Trip gallery frame, if accepted | 30s horizontal launch if supported |
+| GitHub | Upload/host 60s horizontal demo before announcement | Launch hero or 6s GIF; avoid committing every large video blindly |
+| Email | Resized hero linked to a real public demo | Optional GIF with static fallback; no assumed embedded MP4 playback |
+| Communities | 30s horizontal for Discord/Slack; vertical for WhatsApp/Telegram | Hero if video is unsuitable; check group/file limits |
+
+Use the [gallery](media/index.html) to locate/download these files. The 15s promo is abbreviated; 60s/90s cuts give the workflow more viewing time. YouTube chapters and short-video sequences match their specified cut, not every version.
+
+### Caption disclosure
+
+Use: “Guided demo with staged responses, illustrative data and edited timings. Not a live-price search.” Keep the embedded disclosure visible even on short-character platforms. Default videos have ambient music and a logo chime, with promotional text but no voiceover. They do not show map navigation, browser research, PDF export or the Classic board; those features exist in the application and separate screenshots.
+
 ## Existing approved files
 
 | Asset | File | Use |
@@ -7,7 +48,7 @@
 | Midnight icon | [`caddie-dark-1024.png`](../magic-cove/caddie-dark-1024.png) | Listing logo, dark profile surface |
 | Porcelain icon | [`caddie-light-1024.png`](../magic-cove/caddie-light-1024.png) | Light profile surface |
 | Transparent mark | [`caddie-light-mark-1024.png`](../magic-cove/caddie-light-mark-1024.png) | Light title cards |
-| Desktop walkthrough | [`walkthrough.mp4`](../docs/media/walkthrough.mp4) | Native LinkedIn/X upload, normal YouTube video, product demo link |
+| Original desktop walkthrough | [`walkthrough.mp4`](../docs/media/walkthrough.mp4) | Existing repository demo; older source, not the new default launch attachment |
 | Main trip view | [`trip.png`](../docs/media/trip.png) | Hero/gallery opening |
 | Compare view | [`compare.png`](../docs/media/compare.png) | Decision-making feature |
 | Budget | [`budget.png`](../docs/media/budget.png) | Costs and party-aware totals |
@@ -21,10 +62,10 @@ The video is approximately 40 seconds, 1680×1050, H.264, silent. Screenshots ar
 
 ## Production instructions
 
-- Product Hunt: resize the logo to the recommended 240×240; frame screenshots inside a 1270×760 canvas rather than stretching them. Suggested gallery: Trip → Compare → Budget → Prepare. These are recommendations from research R5.
-- LinkedIn: upload the existing demo natively with the product announcement. The caption should explain the silent footage.
-- Instagram/TikTok/Shorts: create a 1080×1920 edit with readable close-ups of one panel at a time. Do not crop away the relevant totals or force the entire desktop into a tiny vertical strip. The scripts name the regions to show. A vertical export has not been created by this writing task.
-- Instagram feed: a 1080×1350 frame containing the trip view and a large headline is an editorial recommendation. The caption remains useful without tiny UI text.
+- Product Hunt: resize the logo to the researched 240×240 recommendation if the current form requires it. Four framed 1270×760 exports are ready: Trip → Compare → Itinerary → Prepare. The separate LinkedIn budget graphic is not a fifth gallery-sized export.
+- LinkedIn: upload the new 30s horizontal or square launch natively. The default export is not silent; use the explicitly named silent alternative if needed. Caption the staged data and edited timings.
+- Instagram/TikTok/Shorts: use the new 1080×1920 launch or walkthrough edit in `media/videos/`, with panel close-ups. The original walkthrough below remains a horizontal source asset.
+- Instagram feed: six 1080×1350 cards are ready in numbered order. Use card 01 for a single-image launch, or the full sequence as a carousel; add alt text from the manifest.
 - Keep the Magic Cove identity and actual product UI. Do not add fake customer counts, ratings or testimonials to the visuals.
 
 ## Reusable alt text
@@ -44,3 +85,5 @@ The video is approximately 40 seconds, 1680×1050, H.264, silent. Screenshots ar
 - Issues: https://github.com/BotleApps/caddie/issues
 
 Use native uploads where supported. No Product Hunt, DevHunt, YouTube, Instagram or TikTok publication URL exists in this kit.
+
+The new `launch/media/` assets are local exports, not confirmed public repository files. Do not invent raw GitHub or video-host URLs for them. After publication, record actual URLs using the [launch tracking instructions](schedule.md) and add only those real destinations to posts/embeds.

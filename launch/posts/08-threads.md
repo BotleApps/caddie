@@ -1,6 +1,6 @@
 # Threads
 
-Research: R10. Conservative 500-character target for each block. Use the demo as the launch attachment.
+Research: R10. Conservative 500-character target for each block. Upload the [30s vertical launch](../media/videos/caddie-launch-30s-vertical.mp4). Pair the follow-up with the [comparison gallery frame](../media/images/product-hunt-compare.png); add its alt text from [images.json](../media/images.json) where supported.
 
 ## Launch
 ```text
@@ -10,7 +10,7 @@ Caddie keeps flights, stays, activities, budget and itinerary in one editable de
 
 Source setup and demo: https://github.com/BotleApps/caddie
 
-Public installers aren't available yet. Demo prices are illustrative.
+No public installers yet. Guided demo: staged responses, sample prices, edited timings; not live quotes.
 ```
 
 ## Follow-up

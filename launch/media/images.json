@@ -1,0 +1,140 @@
+[
+  {
+    "file": "images/launch-hero.png",
+    "width": 1920,
+    "height": 1080,
+    "alt": "Caddie launch hero with trip screenshot and original flight, stay and activity illustration."
+  },
+  {
+    "file": "images/launch-square.png",
+    "width": 1080,
+    "height": 1080,
+    "alt": "Original Caddie launch artwork with three travel cards connected by a route."
+  },
+  {
+    "file": "images/open-graph.png",
+    "width": 1200,
+    "height": 630,
+    "alt": "Caddie link-preview artwork: Your whole trip, finally together."
+  },
+  {
+    "file": "images/linkedin-workflow.png",
+    "width": 1200,
+    "height": 1400,
+    "alt": "Three-step workflow graphic with a real Caddie trip screenshot."
+  },
+  {
+    "file": "images/linkedin-compare.png",
+    "width": 1200,
+    "height": 1400,
+    "alt": "Screenshot-based stay comparison graphic showing prices and priorities."
+  },
+  {
+    "file": "images/linkedin-budget.png",
+    "width": 1200,
+    "height": 1400,
+    "alt": "Budget feature graphic with sample package total and cost breakdown."
+  },
+  {
+    "file": "images/product-hunt-trip.png",
+    "width": 1270,
+    "height": 760,
+    "alt": "Product gallery image: One workspace. Your whole trip."
+  },
+  {
+    "file": "images/product-hunt-compare.png",
+    "width": 1270,
+    "height": 760,
+    "alt": "Product gallery image: Compare the options. Keep the context."
+  },
+  {
+    "file": "images/product-hunt-itinerary.png",
+    "width": 1270,
+    "height": 760,
+    "alt": "Product gallery image: Turn your choices into days."
+  },
+  {
+    "file": "images/product-hunt-prepare.png",
+    "width": 1270,
+    "height": 760,
+    "alt": "Product gallery image: Ready means more than booked."
+  },
+  {
+    "file": "images/instagram-card-01.png",
+    "width": 1080,
+    "height": 1350,
+    "alt": "Instagram card 1: One prompt.  A whole trip. "
+  },
+  {
+    "file": "images/instagram-card-02.png",
+    "width": 1080,
+    "height": 1350,
+    "alt": "Instagram card 2: Start with  your kind of trip. "
+  },
+  {
+    "file": "images/instagram-card-03.png",
+    "width": 1080,
+    "height": 1350,
+    "alt": "Instagram card 3: Advice becomes  an editable plan. "
+  },
+  {
+    "file": "images/instagram-card-04.png",
+    "width": 1080,
+    "height": 1350,
+    "alt": "Instagram card 4: Compare the  trade-offs. "
+  },
+  {
+    "file": "images/instagram-card-05.png",
+    "width": 1080,
+    "height": 1350,
+    "alt": "Instagram card 5: Keep the costs  in the picture. "
+  },
+  {
+    "file": "images/instagram-card-06.png",
+    "width": 1080,
+    "height": 1350,
+    "alt": "Instagram card 6: Make it  your trip. "
+  },
+  {
+    "file": "images/instagram-story-1.png",
+    "width": 1080,
+    "height": 1920,
+    "alt": "Caddie story 1, with a project link space and original branded artwork."
+  },
+  {
+    "file": "images/instagram-story-2.png",
+    "width": 1080,
+    "height": 1920,
+    "alt": "Caddie story 2, with a project link space and packing checklist."
+  },
+  {
+    "file": "images/instagram-story-3.png",
+    "width": 1080,
+    "height": 1920,
+    "alt": "Caddie story 3, with a project link space and original branded artwork."
+  },
+  {
+    "file": "images/youtube-prompt.png",
+    "width": 1280,
+    "height": 720,
+    "alt": "SEE IT COME TOGETHER. Large Caddie icon with a product detail."
+  },
+  {
+    "file": "images/youtube-choice.png",
+    "width": 1280,
+    "height": 720,
+    "alt": "CADDIE PRODUCT DEMO. Large Caddie icon with a product detail."
+  },
+  {
+    "file": "images/reel-cover-prompt.png",
+    "width": 1080,
+    "height": 1920,
+    "alt": "Vertical video cover: Type the trip.  Watch it take shape. "
+  },
+  {
+    "file": "images/reel-cover-options.png",
+    "width": 1080,
+    "height": 1920,
+    "alt": "Vertical video cover: Too many tabs?  Meet one plan. "
+  }
+]

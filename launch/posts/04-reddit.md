@@ -19,7 +19,7 @@ It has a comparison view, day-by-day plan, map, packing checklist and PDF export
 
 Trip data is stored locally in SQLite. If you connect hosted AI, relevant context goes to that provider. The app doesn't make bookings.
 
-This is a source-first project, currently tested on macOS. There aren't public installers yet. The repo has setup instructions and a 40-second demo with sample data:
+This is a source-first project, currently tested on macOS. There aren't public installers yet. The attached guided demo shows a brief being typed, the plan taking shape, a stay being chosen and the connected budget and itinerary. Responses and prices are staged examples, and timings are edited, not a live search benchmark. Source setup and the repository demo:
 https://github.com/BotleApps/caddie
 
 I'd appreciate feedback on one thing: is the comparison-to-itinerary flow clear enough, or would you still reach for a spreadsheet at that stage?
@@ -79,3 +79,10 @@ For context: https://github.com/BotleApps/caddie
 ```
 
 Do not present Caddie as a self-hosted web server in r/selfhosted. General travel communities may also be a poor fit for source-install software; check their relevance and rules rather than copying the SideProject post into them.
+
+## Media by community
+
+- **SideProject:** attach the [30s horizontal launch](../media/videos/caddie-launch-30s-horizontal.mp4) if native video is allowed. If posting text-only, replace “attached guided demo” with “guided workflow demo” only after hosting it; otherwise keep the existing repository-demo wording.
+- **opensource:** use [launch hero](../media/images/launch-hero.png), or the [60s walkthrough](../media/videos/caddie-walkthrough-60s-horizontal.mp4) where permitted. Keep the source link and contribution angle.
+- **LocalLLaMA:** prefer the [raw board screenshot](../../docs/media/board.png) or a permitted [60s walkthrough](../media/videos/caddie-walkthrough-60s-horizontal.mp4). If attaching the guided video, explicitly say it uses a scripted local endpoint, not the output or speed of a particular local model.
+- For every attachment, retain the sample-data label. Do not post the same media/copy to multiple communities without checking their rules and relevance.

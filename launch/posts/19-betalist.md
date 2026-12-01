@@ -27,3 +27,7 @@ Technically comfortable travellers and early testers who want a local-first desk
 ```
 
 Use the GitHub repository only if the submission process accepts it as the product website. Supply your real contact email in the form. A branded signup site, waitlist or public beta download is not part of the current project, so none is claimed here.
+
+## Media if accepted
+
+Use the [launch hero](../media/images/launch-hero.png) and [Trip gallery frame](../media/images/product-hunt-trip.png) as listing visuals where supported. The [30s horizontal launch](../media/videos/caddie-launch-30s-horizontal.mp4) is available if the form accepts video or a supported hosted URL. Caption: “Guided demo; staged responses, illustrative data and edited timings.” Availability of artwork does not change the source-only product setup or confirm listing eligibility.
