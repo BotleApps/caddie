@@ -30,5 +30,9 @@ Source and demo are on GitHub. Current setup is from source, tested on macOS, wi
 
 ## Launch comment
 ```text
-I'm sharing Caddie for people who want their travel research to become an editable plan rather than a collection of tabs and chat replies. The short demo shows the workflow using sample data. Feedback on setup and the comparison-to-itinerary flow would be particularly useful.
+I'm sharing Caddie for people who want their travel research to become an editable plan rather than a collection of tabs and chat replies. The guided demo shows a brief, planning progress, a stay choice and the connected result. Responses and prices are illustrative and timings are edited, not a live search benchmark. Feedback on setup and the comparison-to-itinerary flow would be particularly useful.
 ```
+
+## Listing media
+
+Use [launch hero](../media/images/launch-hero.png) and [Trip gallery frame](../media/images/product-hunt-trip.png), adjusting to the actual form's requirements. Video option: [30s horizontal launch](../media/videos/caddie-launch-30s-horizontal.mp4), only where uploads/embeds are supported and after obtaining any required hosted URL. Use [image alt text](../media/images.json) where available.

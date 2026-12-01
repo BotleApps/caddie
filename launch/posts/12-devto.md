@@ -1,6 +1,6 @@
 # DEV Community
 
-Research: R13–R14. Publish as a complete technical article, not a link-only announcement. Suggested tags: `opensource`, `typescript`, `electron`, `ai` (check current tag availability). Attach the Trip screenshot. AI-assistance disclosure is included.
+Research: R13–R14. Publish as a complete technical article, not a link-only announcement. Suggested tags: `opensource`, `typescript`, `electron`, `ai` (check current tag availability). Upload the [launch hero](../media/images/launch-hero.png) as the cover and the [workflow graphic](../media/images/linkedin-workflow.png) as an optional inline illustration. Use their alt text from [images.json](../media/images.json). AI-assistance disclosure is included.
 
 ## Article
 ```text
@@ -50,7 +50,7 @@ Options can be compared, shortlisted, chosen and marked booked. Caddie helps org
 
 Try the project
 
-Caddie is Apache-2.0 open source. The repository has source setup instructions and a 40-second walkthrough using illustrative data. This launch was tested on macOS; public installers have not been published yet.
+Caddie is Apache-2.0 open source. The repository has source setup instructions and a demo using illustrative data. This launch was tested on macOS; public installers have not been published yet.
 
 Repository: https://github.com/BotleApps/caddie
 Architecture: https://github.com/BotleApps/caddie/blob/main/docs/ARCHITECTURE.md
@@ -60,3 +60,5 @@ If you build optional-AI applications, how do you keep manual editing useful aft
 
 Disclosure: this article was drafted with AI assistance using the project source and documentation.
 ```
+
+Optional video: the [60s horizontal walkthrough](../media/videos/caddie-walkthrough-60s-horizontal.mp4). Upload to a supported host before adding an embed; do not invent its URL. Caption: “Guided workflow demo with staged responses, illustrative data and edited timings, not a live-price search or model benchmark.” Do not claim the media demonstrates browser research, maps or PDF export; those features are discussed from source, not shown in this cut.

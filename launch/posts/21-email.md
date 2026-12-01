@@ -2,6 +2,8 @@
 
 Use the launch email for existing subscribers or contacts who expect project updates. The editor pitch is for a publication you have checked for topic fit; do not send it as a bulk template.
 
+Email hero: [launch hero](../media/images/launch-hero.png), resized for the email layout. Optional preview: [6s GIF](../media/videos/caddie-teaser-6s.gif), linked to an actual public demo destination after upload. Use a static fallback and meaningful alt text; embedded MP4 playback is not reliably supported by email clients. Avoid sending large video attachments unsolicited. Editor press assets, if requested: [hero](../media/images/launch-hero.png), [comparison](../media/images/product-hunt-compare.png) and [60s horizontal demo](../media/videos/caddie-walkthrough-60s-horizontal.mp4).
+
 ## Launch email subject
 ```text
 Caddie: bring your travel options into one editable plan
@@ -17,10 +19,10 @@ Compare flight and stay options, choose activities, and keep the budget and itin
 
 AI can help with research, but it is optional. Classic mode works with forms and a decision board. Trip storage is local SQLite; hosted AI and online research still use the network.
 
-The repository has the source setup instructions and a 40-second walkthrough:
+The repository has the source setup instructions and a demo:
 https://github.com/BotleApps/caddie
 
-This is a source-first launch, tested on macOS. Public installers are not published yet, and the demo uses illustrative data. Hosted model costs are separate.
+This is a source-first launch, tested on macOS. Public installers are not published yet. Guided launch footage uses staged responses, illustrative data and edited timings, not verified live prices. Hosted model costs are separate.
 
 If you try it, I'd love one concrete piece of feedback: where does the flow feel less clear than your existing planning method?
 
@@ -49,7 +51,7 @@ I maintain Caddie, an Apache-2.0 desktop application that turns travel research 
 
 The technical angle is optional AI over the same local SQLite model used by a manual Classic interface. The user can inspect and change the plan, and handles bookings themselves.
 
-Source and a 40-second sample-data demo:
+Source setup and the repository demo:
 https://github.com/BotleApps/caddie
 
 It is currently source-first and tested on macOS; public installers are not yet published. If that fits your open-source or local-first software coverage, I'm happy to answer implementation questions.

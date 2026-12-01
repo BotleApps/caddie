@@ -1,8 +1,8 @@
 # TikTok
 
-Editorial draft; account-specific publishing rules and limits were not verified. Produce a readable vertical edit from the desktop footage, with a hook before the product name.
+Editorial draft; account-specific publishing rules and limits were not verified. The readable vertical edit is now ready: upload [30s vertical launch](../media/videos/caddie-launch-30s-vertical.mp4), with [reel cover](../media/images/reel-cover-prompt.png) if the upload flow allows it. The application shown is desktop software, not a mobile app.
 
-## Spoken script · approximately 25 seconds
+## Optional future voiceover · not included in the export
 ```text
 You've found three hotels. Now which one actually fits the trip?
 
@@ -17,15 +17,22 @@ It's an open-source desktop project. Search BotleApps Caddie on GitHub to see th
 
 ## On-screen sequence
 
-1. “3 hotels. 1 decision.” over the Compare view.
-2. Highlight price, location and flexibility one at a time.
-3. Show the selected option, then the budget total.
-4. Cut to the itinerary and packing checklist.
-5. Magic Cove icon: “Caddie • open-source desktop planner”.
+The existing 30s cut contains:
 
-Keep “Illustrative data” visible. Link to the repo from the profile where that feature is available; otherwise the spoken search instruction works without claiming a clickable bio link exists.
+1. 0–2s: “A trip is more than a chat” hook.
+2. 2–6s: the trip brief being typed.
+3. 6–10s: staged planning progress.
+4. 10–13s: comparison and a stay choice.
+5. 13–16s: follow-up request and assembly.
+6. 16–22s: budget, then itinerary.
+7. 22–26s: preparation checklist.
+8. 26–30s: Magic Cove icon, promise and repository URL.
+
+The default export has ambient music, promotional text and a chime, not a spoken script. The optional script above would need a separate narration/edit pass. Keep the embedded guided-demo disclosure visible. Link to the repo from the profile only where the feature is available; otherwise use the visible “BotleApps/caddie on GitHub” search direction without claiming a clickable bio link exists.
 
 ## Caption
 ```text
-Turn the saved options into an editable trip. Caddie connects comparisons, budget and itinerary, with optional AI. Open-source desktop project; source setup on GitHub: BotleApps/caddie. Sample data shown.
+Watch a trip brief turn into options, a choice and a connected plan. Caddie is an open-source desktop planner with optional AI. Source setup on GitHub: BotleApps/caddie. Guided demo: staged responses, illustrative data, edited timings; not live prices.
 ```
+
+Alternative: [15s vertical promo](../media/videos/caddie-promo-15s-vertical.mp4) for an abbreviated teaser. Use [60s vertical walkthrough](../media/videos/caddie-walkthrough-60s-vertical.mp4) for a slower explanation, not the 30s timestamps above.

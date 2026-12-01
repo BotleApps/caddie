@@ -37,3 +37,7 @@ https://github.com/BotleApps/caddie
 ```
 
 At research time, the FAQ listed free listings and a $49 weekly launch. Recheck pricing and eligibility in the actual form. This kit does not recommend paying for a developer-tool launch on the strength of being open source alone.
+
+## Media if eligibility is confirmed
+
+Use [launch hero](../media/images/launch-hero.png) and [comparison gallery frame](../media/images/product-hunt-compare.png), adapting to the actual form's size requirements. The [60s horizontal walkthrough](../media/videos/caddie-walkthrough-60s-horizontal.mp4) is ready for upload where supported; obtain a real hosted URL if an embed is required. Keep the disclosure: “Guided demo; illustrative data; timings edited.” Do not attach a promotional video to the fit enquiry unless requested.

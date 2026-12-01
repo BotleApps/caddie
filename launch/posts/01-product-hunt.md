@@ -35,7 +35,7 @@ AI can research in the built-in browser and update the plan through tools. You c
 
 Trip storage is local SQLite. Hosted AI and web research still make network requests, and hosted model usage may cost money. Caddie doesn't make bookings for you.
 
-This is a source-first launch, tested on macOS. The repo includes setup instructions and a 40-second demo using illustrative data. Public installers are not available yet.
+This is a source-first launch, tested on macOS. The repo includes setup instructions and a demo. The launch video shows a typed brief, planning progress, a stay choice and the resulting budget, itinerary and checklist. It is a guided demo with illustrative data and edited timings, not a live-price search. Public installers are not available yet.
 
 I'd especially value feedback on the first-run setup and whether comparing options feels easier than managing a spreadsheet alongside a chat.
 
@@ -46,6 +46,7 @@ https://github.com/BotleApps/caddie
 
 - Pricing: free app/source; explain separate provider API costs in the description/comment.
 - Tags: choose the closest current form entries for Travel, Open Source and Productivity or AI. Those exact tags have not been checked in the account-side form.
-- Gallery: Trip, Compare, Budget, Prepare. See [assets](../assets.md).
-- Video: upload/link the demo in the format the form accepts. A GitHub MP4 file page is not a verified Product Hunt video embed.
+- Gallery: upload the finished 1270×760 frames in order: [Trip](../media/images/product-hunt-trip.png), [Compare](../media/images/product-hunt-compare.png), [Itinerary](../media/images/product-hunt-itinerary.png), [Prepare](../media/images/product-hunt-prepare.png). The budget remains visible in the Trip frame; the separate LinkedIn budget graphic is not a matching gallery-sized export.
+- Video: use the [60s horizontal walkthrough](../media/videos/caddie-walkthrough-60s-horizontal.mp4) if the form accepts it. If an external host is required, upload first and supply the actual supported URL. Neither a local file nor a GitHub MP4 file page is a verified video embed.
+- Preserve the guided-demo label. There is ambient music and on-screen text, not a voiceover. See [media usage](../media/README.md).
 - Do not invent a launch-page URL before scheduling. Invite feedback, not upvotes.

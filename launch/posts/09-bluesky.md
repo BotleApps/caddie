@@ -1,6 +1,6 @@
 # Bluesky
 
-Research: R12. Conservative 300-character target. Attribute the project clearly and attach a screenshot with the alt text in [assets](../assets.md).
+Research: R12. Conservative 300-character target. Attach the [launch hero](../media/images/launch-hero.png), with its alt text from [images.json](../media/images.json). Use the [workflow graphic](../media/images/linkedin-workflow.png) for the technical follow-up. If opting for video and the account supports it, the [30s horizontal launch](../media/videos/caddie-launch-30s-horizontal.mp4) is ready; preserve its guided-demo label and state that responses/data are staged and timings edited.
 
 ## Launch
 ```text

@@ -1,0 +1,198 @@
+{
+  "verifiedAt": "2026-12-01T03:17:02.130Z",
+  "images": 23,
+  "videos": 8,
+  "results": [
+    {
+      "file": "images/launch-hero.png",
+      "bytes": 591218,
+      "status": "passed"
+    },
+    {
+      "file": "images/launch-square.png",
+      "bytes": 332832,
+      "status": "passed"
+    },
+    {
+      "file": "images/open-graph.png",
+      "bytes": 231027,
+      "status": "passed"
+    },
+    {
+      "file": "images/linkedin-workflow.png",
+      "bytes": 507972,
+      "status": "passed"
+    },
+    {
+      "file": "images/linkedin-compare.png",
+      "bytes": 441058,
+      "status": "passed"
+    },
+    {
+      "file": "images/linkedin-budget.png",
+      "bytes": 433854,
+      "status": "passed"
+    },
+    {
+      "file": "images/product-hunt-trip.png",
+      "bytes": 309355,
+      "status": "passed"
+    },
+    {
+      "file": "images/product-hunt-compare.png",
+      "bytes": 344214,
+      "status": "passed"
+    },
+    {
+      "file": "images/product-hunt-itinerary.png",
+      "bytes": 301070,
+      "status": "passed"
+    },
+    {
+      "file": "images/product-hunt-prepare.png",
+      "bytes": 301767,
+      "status": "passed"
+    },
+    {
+      "file": "images/instagram-card-01.png",
+      "bytes": 409116,
+      "status": "passed"
+    },
+    {
+      "file": "images/instagram-card-02.png",
+      "bytes": 406585,
+      "status": "passed"
+    },
+    {
+      "file": "images/instagram-card-03.png",
+      "bytes": 383535,
+      "status": "passed"
+    },
+    {
+      "file": "images/instagram-card-04.png",
+      "bytes": 386746,
+      "status": "passed"
+    },
+    {
+      "file": "images/instagram-card-05.png",
+      "bytes": 383800,
+      "status": "passed"
+    },
+    {
+      "file": "images/instagram-card-06.png",
+      "bytes": 428138,
+      "status": "passed"
+    },
+    {
+      "file": "images/instagram-story-1.png",
+      "bytes": 544870,
+      "status": "passed"
+    },
+    {
+      "file": "images/instagram-story-2.png",
+      "bytes": 545834,
+      "status": "passed"
+    },
+    {
+      "file": "images/instagram-story-3.png",
+      "bytes": 569220,
+      "status": "passed"
+    },
+    {
+      "file": "images/youtube-prompt.png",
+      "bytes": 291768,
+      "status": "passed"
+    },
+    {
+      "file": "images/youtube-choice.png",
+      "bytes": 303838,
+      "status": "passed"
+    },
+    {
+      "file": "images/reel-cover-prompt.png",
+      "bytes": 554749,
+      "status": "passed"
+    },
+    {
+      "file": "images/reel-cover-options.png",
+      "bytes": 537997,
+      "status": "passed"
+    },
+    {
+      "file": "videos/caddie-promo-15s-horizontal.mp4",
+      "bytes": 2223995,
+      "seconds": 15.019,
+      "ending": "review/caddie-promo-15s-horizontal-ending.png",
+      "status": "passed"
+    },
+    {
+      "file": "videos/caddie-promo-15s-vertical.mp4",
+      "bytes": 2354842,
+      "seconds": 15.019,
+      "ending": "review/caddie-promo-15s-vertical-ending.png",
+      "status": "passed"
+    },
+    {
+      "file": "videos/caddie-launch-30s-horizontal.mp4",
+      "bytes": 4004414,
+      "seconds": 30.016,
+      "ending": "review/caddie-launch-30s-horizontal-ending.png",
+      "status": "passed"
+    },
+    {
+      "file": "videos/caddie-launch-30s-vertical.mp4",
+      "bytes": 4569368,
+      "seconds": 30.016,
+      "ending": "review/caddie-launch-30s-vertical-ending.png",
+      "status": "passed"
+    },
+    {
+      "file": "videos/caddie-walkthrough-60s-horizontal.mp4",
+      "bytes": 6354581,
+      "seconds": 60.011,
+      "ending": "review/caddie-walkthrough-60s-horizontal-ending.png",
+      "status": "passed"
+    },
+    {
+      "file": "videos/caddie-walkthrough-60s-vertical.mp4",
+      "bytes": 6953191,
+      "seconds": 60.011,
+      "ending": "review/caddie-walkthrough-60s-vertical-ending.png",
+      "status": "passed"
+    },
+    {
+      "file": "videos/caddie-launch-30s-square.mp4",
+      "bytes": 3578903,
+      "seconds": 30.016,
+      "ending": "review/caddie-launch-30s-square-ending.png",
+      "status": "passed"
+    },
+    {
+      "file": "videos/caddie-extended-90s-horizontal.mp4",
+      "bytes": 8878843,
+      "seconds": 90.005,
+      "ending": "review/caddie-extended-90s-horizontal-ending.png",
+      "status": "passed"
+    },
+    {
+      "file": "videos/caddie-launch-30s-horizontal-silent.mp4",
+      "status": "passed"
+    },
+    {
+      "file": "videos/caddie-launch-30s-horizontal.webm",
+      "status": "passed"
+    },
+    {
+      "file": "videos/caddie-launch-30s-vertical-silent.mp4",
+      "status": "passed"
+    },
+    {
+      "file": "videos/caddie-launch-30s-vertical.webm",
+      "status": "passed"
+    },
+    {
+      "file": "videos/caddie-teaser-6s.gif",
+      "status": "passed"
+    }
+  ]
+}

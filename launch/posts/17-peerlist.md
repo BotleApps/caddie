@@ -34,4 +34,4 @@ The source and demo are on GitHub. I'd welcome feedback on the interface and fir
 https://github.com/BotleApps/caddie
 ```
 
-Attach Trip and Compare screenshots, plus the repository link. Do not add unverified usage or launch-rank badges.
+Attach the finished [Trip gallery frame](../media/images/product-hunt-trip.png) and [Compare gallery frame](../media/images/product-hunt-compare.png), plus the repository link. Use the [30s horizontal launch](../media/videos/caddie-launch-30s-horizontal.mp4) where video is supported; if a hosted URL is required, upload first rather than using a local path. Retain sample-data labels and caption the video: “Guided demo with staged responses, illustrative data and edited timings.” Do not add unverified usage or launch-rank badges.

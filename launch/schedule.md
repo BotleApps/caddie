@@ -5,26 +5,30 @@ Relative days, not claims about a universal best posting time. Choose times usin
 ## Before announcing
 
 - Pick the honest CTA: **view the demo / run from source** today. Switch to a download CTA only after the public release assets exist.
-- Keep the README setup steps and 40-second demo prominent.
+- Keep the README setup steps and existing repository demo prominent. Upload selected new media before adding public links; local exports are not automatically live on GitHub or YouTube.
 - Add the actual project link to the Instagram/TikTok profile before using “link in bio”.
-- Prepare Product Hunt as a draft with the supplied fields and screenshots; its guide allows scheduling up to 30 days ahead and says launches run from midnight Pacific.
+- Prepare Product Hunt as a draft with the supplied fields and four finished gallery frames; its researched guide allows scheduling up to 30 days ahead and says launches run from midnight Pacific. Recheck the current form before scheduling.
 - Confirm DevHunt eligibility rather than describing a travel application as a developer SDK.
 
 ## Suggested order
 
 | Day | Action | Purpose |
 | --- | --- | --- |
-| −2 | GitHub announcement, setup check, optional email to existing testers | Catch first-run friction |
-| −1 | LinkedIn/X/Threads teaser or product preview | Show the actual workflow |
-| 0 | Product Hunt if ready; LinkedIn announcement; one X post/thread; Instagram Reel | Main product introduction |
+| −2 | Setup check; upload selected public demo assets; GitHub announcement and optional email | Catch first-run friction; use 60s horizontal demo/hero where appropriate |
+| −1 | LinkedIn/X/Threads teaser or product preview | Use a 15s promo or launch artwork rather than every cut |
+| 0 | Product Hunt if ready; LinkedIn announcement; one X post/thread; Instagram Reel | Four gallery frames; 30s horizontal LinkedIn/X; 30s vertical Reel |
 | +1 | Show HN when you can answer technical questions; one relevant Reddit community after rule review | Detailed feedback |
 | +2 | Indie Hackers trade-off post; Peerlist project | Builder audience |
 | +3 | DEV article; later adapt the separate Hashnode article | Technical learning and contribution |
-| +4 | YouTube demo; Instagram Stories; Mastodon or Bluesky post | Different viewing preferences |
+| +4 | YouTube demo; Instagram Stories; Mastodon or Bluesky post | 90s horizontal YouTube with thumbnail; separate 30s Short; three Stories |
 | +5 | Uneed; BetaList if it accepts this source-stage project | Secondary discovery |
 | +7 | One concrete follow-up about an actual improvement or question | Continue the conversation with evidence |
 
 DevHunt is conditional, not a mandatory day-zero channel. Reddit variants are alternatives for different communities, not a batch to paste everywhere at once. Facebook and community messages work best with audiences you already participate in.
+
+Use the [channel asset map](assets.md#channel-by-channel-pairings) for exact files. Schedule the six-card Instagram feed post separately from the Reel if desired; do not publish every export on day zero. Comparison and budget graphics suit feature follow-ups without implying that the product changed between posts.
+
+Demo videos have staged responses, illustrative data and edited timings. They are not live-price searches, real bookings or model-speed benchmarks. Default audio is ambient music and a chime, with no voiceover; narration would require a deliberate new edit.
 
 ## What to record
 

@@ -1,10 +1,10 @@
 # Instagram
 
-Research: R9. Feed and Reel guidance below is an editorial production plan. Check the account's professional dashboard for current recommendations. Set the profile link to the repository before using the bio CTA.
+Research: R9. Feed, Reel and Story assets are now exported. Check the account's professional dashboard for current recommendations and crop previews. Set the profile link to the repository before using the bio CTA.
 
 ## Feed caption
 
-Pair with a readable close-up of `docs/media/trip.png`, not the logo alone.
+Upload the six [Instagram cards](../media/README.md) in order: [01](../media/images/instagram-card-01.png), [02](../media/images/instagram-card-02.png), [03](../media/images/instagram-card-03.png), [04](../media/images/instagram-card-04.png), [05](../media/images/instagram-card-05.png), [06](../media/images/instagram-card-06.png). All are 1080×1350. For a single-image post, use card 01. Alt text for each is in [images.json](../media/images.json).
 
 ```text
 The trip is exciting. Keeping track of every option is less exciting.
@@ -26,17 +26,21 @@ Demo screens use illustrative data.
 
 ## Reel · approximately 30 seconds
 
-| Time | Screen | Spoken line / on-screen text |
-| --- | --- | --- |
-| 0–3s | Close-up of competing stay options | “Three stays. Two flights. One trip to organise.” |
-| 3–8s | Trip view and route | “Caddie puts the pieces into an editable travel plan.” |
-| 8–13s | Comparison columns | “Compare the trade-offs and choose what fits.” |
-| 13–18s | Budget totals, then itinerary | “Keep your choices, costs and days connected.” |
-| 18–23s | Prepare checklist | “Then work through what to pack and arrange.” |
-| 23–27s | AI/Classic switch | “Use AI for help, or plan manually.” |
-| 27–30s | Magic Cove icon and repo name | “Open source. Desktop app. Find Caddie on GitHub.” |
+Upload the finished [30s vertical launch](../media/videos/caddie-launch-30s-vertical.mp4). Cover: [prompt-to-plan reel cover](../media/images/reel-cover-prompt.png). The table describes the existing edit, not a new recording or voiceover script.
 
-Keep “Illustrative demo” legible on demo footage. End-card secondary line: “Source setup available • Hosted AI costs may apply”. Use a vertical re-edit, not a cropped upload of the entire desktop.
+| Time | Screen | Existing on-screen message |
+| --- | --- | --- |
+| 0–2s | Hook and travel illustration | “A trip is more than a chat.” |
+| 2–6s | Trip brief being typed | “Start with your kind of trip.” |
+| 6–10s | Visible staged planning progress | “Watch the plan take shape.” |
+| 10–13s | Stay comparison and choice | “Compare the trade-offs.” |
+| 13–16s | Follow-up request and assembly | “Your choices. One connected plan.” |
+| 16–19s | Budget | “See what your choices cost.” |
+| 19–22s | Itinerary | “Turn the plan into days.” |
+| 22–26s | Preparation checklist | “Ready is more than an itinerary.” |
+| 26–30s | Magic Cove icon, promise and URL | “A little magic. A clearer plan.” |
+
+Keep the embedded guided-demo label visible. The exported video has ambient music and on-screen copy, not narration; no AI/Classic toggle scene is shown in this cut. The app itself remains desktop-only. Use the [15s vertical promo](../media/videos/caddie-promo-15s-vertical.mp4) for a shorter teaser or [60s vertical walkthrough](../media/videos/caddie-walkthrough-60s-vertical.mp4) for more viewing time.
 
 ## Reel caption
 ```text
@@ -44,14 +48,18 @@ Travel research → choices → one editable plan.
 
 Caddie is an open-source desktop planner with optional AI, a connected budget and itinerary, and a preparation checklist.
 
-Watch the workflow, then explore BotleApps/caddie on GitHub. Source setup and demo via the link in bio. Sample data shown.
+Watch a trip brief become options, a choice, a budget, an itinerary and a checklist. Then explore BotleApps/caddie on GitHub through the link in bio. Setup is from source.
+
+Guided demo with staged responses, illustrative data and edited timings. Not a live-price search.
 ```
 
 ## Three Stories
 
-1. “What gets scattered first when you plan a trip?” Poll: “Saved stays” / “Daily plans”.
-2. Comparison screenshot: “Bring the options into one plan. Caddie is an open-source desktop project.”
-3. Trip screenshot with repository link sticker: “Watch the demo / explore the source”. Link: `https://github.com/BotleApps/caddie`.
+1. Upload [Story 1](../media/images/instagram-story-1.png): less-scattered planning artwork. Optional poll: “What gets scattered first?” → “Saved stays” / “Daily plans”.
+2. Upload [Story 2](../media/images/instagram-story-2.png): days and packing checklist. Optional sticker: “What do you forget most?” Keep it away from the screenshot text.
+3. Upload [Story 3](../media/images/instagram-story-3.png): Magic Cove artwork. Add a real repository link sticker: `https://github.com/BotleApps/caddie`.
+
+Review the platform crop and sticker placement before posting; the files are 1080×1920, not evidence of a mobile version of the app.
 
 ## Profile bio
 ```text

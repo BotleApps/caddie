@@ -1,0 +1,90 @@
+[
+  {
+    "file": "videos/caddie-promo-15s-horizontal.mp4",
+    "cut": "promo",
+    "orientation": "horizontal",
+    "seconds": 15,
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "audio": "Original synthetic ambient music and logo chime",
+    "disclosure": "Guided demo; illustrative data; edited timings"
+  },
+  {
+    "file": "videos/caddie-promo-15s-vertical.mp4",
+    "cut": "promo",
+    "orientation": "vertical",
+    "seconds": 15,
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "audio": "Original synthetic ambient music and logo chime",
+    "disclosure": "Guided demo; illustrative data; edited timings"
+  },
+  {
+    "file": "videos/caddie-launch-30s-horizontal.mp4",
+    "cut": "launch",
+    "orientation": "horizontal",
+    "seconds": 30,
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "audio": "Original synthetic ambient music and logo chime",
+    "disclosure": "Guided demo; illustrative data; edited timings"
+  },
+  {
+    "file": "videos/caddie-launch-30s-vertical.mp4",
+    "cut": "launch",
+    "orientation": "vertical",
+    "seconds": 30,
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "audio": "Original synthetic ambient music and logo chime",
+    "disclosure": "Guided demo; illustrative data; edited timings"
+  },
+  {
+    "file": "videos/caddie-walkthrough-60s-horizontal.mp4",
+    "cut": "walkthrough",
+    "orientation": "horizontal",
+    "seconds": 60,
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "audio": "Original synthetic ambient music and logo chime",
+    "disclosure": "Guided demo; illustrative data; edited timings"
+  },
+  {
+    "file": "videos/caddie-walkthrough-60s-vertical.mp4",
+    "cut": "walkthrough",
+    "orientation": "vertical",
+    "seconds": 60,
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "audio": "Original synthetic ambient music and logo chime",
+    "disclosure": "Guided demo; illustrative data; edited timings"
+  },
+  {
+    "file": "videos/caddie-launch-30s-square.mp4",
+    "cut": "launch",
+    "orientation": "square",
+    "seconds": 30,
+    "width": 1080,
+    "height": 1080,
+    "fps": 30,
+    "audio": "Original synthetic ambient music and logo chime",
+    "disclosure": "Guided demo; illustrative data; edited timings"
+  },
+  {
+    "file": "videos/caddie-extended-90s-horizontal.mp4",
+    "cut": "extended",
+    "orientation": "horizontal",
+    "seconds": 90,
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "audio": "Original synthetic ambient music and logo chime",
+    "disclosure": "Guided demo; illustrative data; edited timings"
+  }
+]

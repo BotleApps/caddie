@@ -2,6 +2,8 @@
 
 Researched **30 November 2026**. This kit announces the open-source project and its current source-based setup, with different copy for each audience.
 
+**Media refresh: 1 December 2026.** All 22 channel drafts now include finished-media pairings. Browse the [gallery](media/index.html) and [channel asset map](assets.md#channel-by-channel-pairings): 23 graphics, eight video cuts and five alternate exports. Video captions describe guided demos with staged responses, illustrative data and edited timings.
+
 ## Start here
 
 1. Read [product facts](product-facts.md) and [platform research](research.md).
@@ -10,6 +12,8 @@ Researched **30 November 2026**. This kit announces the open-source project and 
 4. Use the [launch sequence](schedule.md) and [reply bank](replies.md) to handle the conversations.
 
 **Current availability:** the public GitHub Releases page had no releases when checked. The default CTA is the repository, where readers can see the demo and run from source. Do not turn it into a “download the installers” announcement until release assets actually exist.
+
+**Before publishing:** upload the named local attachment, copy only the fenced post text and add image alt text from [images.json](media/images.json). The new media has not been published by this task: host files before using an embed or claiming they are public on GitHub/YouTube. Recheck installer availability, account limits and community rules; this refresh did not revalidate platform research or release status.
 
 **Writing approach:** clear product copy, concrete features, no invented traction or founder anecdotes. The LinkedIn file is a product/Page draft, not an imitation of a personal writing voice. First-person drafts elsewhere assume the person publishing is a maker or maintainer of this project.
 
@@ -22,7 +26,7 @@ Researched **30 November 2026**. This kit announces the open-source project and 
 | [Hacker News](posts/03-hacker-news.md) | Show HN title, first comment, technical replies | Runnable open-source project |
 | [Reddit](posts/04-reddit.md) | SideProject, opensource and LocalLLaMA variants; moderator note | Community-specific feedback |
 | [LinkedIn](posts/05-linkedin.md) | Product announcement, demo follow-up, first comment | Professional network and product Page |
-| [Instagram](posts/06-instagram.md) | Feed caption, Reel script, Stories, bio | Visual workflow demo |
+| [Instagram](posts/06-instagram.md) | Six-card feed caption, exact Reel sequence, Stories, bio | Finished carousel, 30s vertical demo and three Stories |
 | [X](posts/07-x.md) | Standalone post, five-part thread, follow-up | Short, concrete launch updates |
 | [Threads](posts/08-threads.md) | Launch post and follow-up | Conversational travel-planning angle |
 | [Bluesky](posts/09-bluesky.md) | Launch and technical follow-up | Open-source audience |
@@ -30,8 +34,8 @@ Researched **30 November 2026**. This kit announces the open-source project and 
 | [Indie Hackers](posts/11-indie-hackers.md) | Maker story and discussion prompt | Product trade-offs, not fabricated revenue |
 | [DEV Community](posts/12-devto.md) | Complete technical article | Architecture and implementation |
 | [Hashnode](posts/13-hashnode.md) | Separate technical article | Shared data model and optional AI |
-| [YouTube](posts/14-youtube.md) | Title, description, chapters, Short script | Existing 40-second desktop walkthrough |
-| [TikTok](posts/15-tiktok.md) | Short script, caption, response | Re-edited vertical demo |
+| [YouTube](posts/14-youtube.md) | Title, description, 90s chapters, Short title/description | Finished 90s horizontal demo and 30s vertical Short |
+| [TikTok](posts/15-tiktok.md) | Caption, exact 30s sequence, optional future voiceover | Finished vertical demo; default export has no narration |
 | [Facebook](posts/16-facebook.md) | Page post and community version | Existing relevant audience |
 | [Peerlist](posts/17-peerlist.md) | Project description and launch post | Developer project showcase |
 | [Uneed](posts/18-uneed.md) | Listing and launch comment | Personal-life/productivity discovery |

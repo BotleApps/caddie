@@ -1,0 +1,11 @@
+<svg viewBox="0 0 900 650" xmlns="http://www.w3.org/2000/svg" aria-label="Original travel-plan illustration">
+  <defs><linearGradient id="r" x2="1" y2="1"><stop stop-color="#a978ff"/><stop offset=".52" stop-color="#f25caa"/><stop offset="1" stop-color="#ffab59"/></linearGradient></defs>
+  <circle cx="430" cy="320" r="244" fill="none" stroke="#a978ff" stroke-opacity=".16"/>
+  <circle cx="430" cy="320" r="195" fill="none" stroke="#a978ff" stroke-opacity=".12"/>
+  <path d="M124 442 C242 454 266 174 430 203 S583 480 780 257" fill="none" stroke="url(#r)" stroke-width="5" stroke-dasharray="10 13"/>
+  <g transform="translate(92 198) rotate(-13 135 145)"><rect width="262" height="294" rx="30" fill="#221b36" stroke="#a978ff" stroke-width="2"/><rect x="26" y="30" width="66" height="7" rx="3" fill="#a978ff"/><path d="M119 101 L142 144 L202 161 L204 178 L145 170 L136 209 L157 220 L156 232 L127 219 L99 232 L97 220 L119 209 L109 170 L54 179 L53 162 L110 144Z" fill="#cdb4ff"/><text x="30" y="266" fill="#eee5fa" font-family="Body,Arial" font-size="24">FLIGHTS</text></g>
+  <g transform="translate(324 132) rotate(4 130 147)"><rect width="262" height="294" rx="30" fill="#fff5ed"/><rect x="26" y="30" width="66" height="7" rx="3" fill="#f25caa"/><path d="M63 151 L131 93 L199 151 V210 H63Z" fill="#e8c6d9"/><rect x="111" y="159" width="40" height="51" rx="6" fill="#bd6797"/><text x="30" y="266" fill="#392238" font-family="Body,Arial" font-size="24">STAYS</text></g>
+  <g transform="translate(568 245) rotate(13 130 147)"><rect width="262" height="294" rx="30" fill="#392631" stroke="#ffab59" stroke-opacity=".6" stroke-width="2"/><rect x="26" y="30" width="66" height="7" rx="3" fill="#ffab59"/><circle cx="131" cy="119" r="36" fill="#ffca81"/><path d="M57 180 Q90 158 130 178 T204 178 M80 214 Q111 196 143 212 T186 212" fill="none" stroke="#ffab59" stroke-width="11" stroke-linecap="round"/><text x="30" y="266" fill="#fff0dc" font-family="Body,Arial" font-size="24">ACTIVITIES</text></g>
+  <path d="M712 79 Q721 121 762 131 Q721 142 712 184 Q702 142 662 131 Q702 121 712 79Z" fill="#ffcf99"/>
+  <circle cx="182" cy="548" r="9" fill="#a978ff"/><circle cx="782" cy="224" r="7" fill="#ffab59"/>
+</svg>
