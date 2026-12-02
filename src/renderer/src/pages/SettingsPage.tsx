@@ -325,6 +325,16 @@ export default function SettingsPage() {
                           {active.keyHelp.text} <ExternalLink className="size-3" />
                         </a>
                       )}
+                      {active.docsUrl && (
+                        <a
+                          href={active.docsUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-1 ml-3 inline-flex items-center gap-1 text-xs text-ink-500 hover:text-ink-700 hover:underline"
+                        >
+                          Docs <ExternalLink className="size-3" />
+                        </a>
+                      )}
                     </Field>
 
                     <div className="flex items-center gap-3">

@@ -18,6 +18,8 @@ export interface ProviderPreset {
   keyHelp?: { text: string; url: string }
   /** True for on-device servers that keep requests on this Mac. */
   local?: boolean
+  /** Where to get help/documentation for this provider. */
+  docsUrl?: string
 }
 
 export const PROVIDERS: ProviderPreset[] = [
@@ -28,7 +30,8 @@ export const PROVIDERS: ProviderPreset[] = [
     protocol: 'anthropic',
     baseUrl: 'https://api.anthropic.com',
     keyRequired: true,
-    keyHelp: { text: 'Create a key', url: 'https://console.anthropic.com/settings/keys' }
+    keyHelp: { text: 'Get your API key', url: 'https://console.anthropic.com/settings/keys' },
+    docsUrl: 'https://docs.anthropic.com/en/api/getting-started'
   },
   {
     id: 'openai',
@@ -37,7 +40,8 @@ export const PROVIDERS: ProviderPreset[] = [
     protocol: 'openai',
     baseUrl: 'https://api.openai.com/v1',
     keyRequired: true,
-    keyHelp: { text: 'Create a key', url: 'https://platform.openai.com/api-keys' }
+    keyHelp: { text: 'Get your API key', url: 'https://platform.openai.com/account/api-keys' },
+    docsUrl: 'https://platform.openai.com/docs/api-reference'
   },
   {
     id: 'google',
@@ -46,7 +50,8 @@ export const PROVIDERS: ProviderPreset[] = [
     protocol: 'openai',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     keyRequired: true,
-    keyHelp: { text: 'Create a key', url: 'https://aistudio.google.com/apikey' }
+    keyHelp: { text: 'Get your API key', url: 'https://aistudio.google.com/apikey' },
+    docsUrl: 'https://ai.google.dev/api/rest'
   },
   {
     id: 'openrouter',
@@ -55,7 +60,8 @@ export const PROVIDERS: ProviderPreset[] = [
     protocol: 'openai',
     baseUrl: 'https://openrouter.ai/api/v1',
     keyRequired: true,
-    keyHelp: { text: 'Create a key', url: 'https://openrouter.ai/keys' }
+    keyHelp: { text: 'Get your API key', url: 'https://openrouter.ai/keys' },
+    docsUrl: 'https://openrouter.ai/docs/api'
   },
   {
     id: 'ollama',
@@ -64,7 +70,8 @@ export const PROVIDERS: ProviderPreset[] = [
     protocol: 'openai',
     baseUrl: 'http://localhost:11434/v1',
     keyRequired: false,
-    local: true
+    local: true,
+    docsUrl: 'https://ollama.ai'
   },
   {
     id: 'lmstudio',
@@ -73,7 +80,8 @@ export const PROVIDERS: ProviderPreset[] = [
     protocol: 'openai',
     baseUrl: 'http://localhost:1234/v1',
     keyRequired: false,
-    local: true
+    local: true,
+    docsUrl: 'https://lmstudio.ai'
   },
   {
     id: 'proxy-anthropic',
