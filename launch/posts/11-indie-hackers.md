@@ -1,6 +1,6 @@
 # Indie Hackers
 
-Research: R17. The observed audience discusses product decisions and practical trade-offs. This draft uses the project's actual design choices rather than invented growth or revenue.
+Research refreshed **2 December 2026**: R21–R22 in [the source register](../research-2026-12-02.md). The official About page emphasizes independent founders, transparent experiences and feedback; the composer requires sign-in. Share a concrete product decision, not a generic directory advert or an invented profitable-business story. No revenue/business model is established for Caddie.
 
 ## Title
 ```text
@@ -32,3 +32,21 @@ For this stage, which would you prioritise: easier installation, better first-tr
 ## Media
 
 Use the [60s horizontal walkthrough](../media/videos/caddie-walkthrough-60s-horizontal.mp4) if native video is supported; otherwise use the [workflow graphic](../media/images/linkedin-workflow.png) and remove “accompanying guided demo” unless an actual hosted demo is included. Keep the discussion focused on product trade-offs, not media production volume.
+
+## Discussion follow-up · only after actual replies
+```text
+One boundary in Caddie that I want to keep clear: an assistant can propose and organize options, but the traveller owns the final choice.
+
+The manual comparison view and AI tools edit the same planning records. That means switching providers, changing a hotel or working without AI should not turn the trip into a different kind of object.
+
+The open question is onboarding: how do you explain that flexibility without making a source-installed desktop app feel complicated before the first useful plan?
+
+If you have built a product with both conversational and conventional controls, what helped users understand when to use each?
+```
+
+## Publishing checklist
+
+- Sign in through [new post](https://www.indiehackers.com/new-post); choose the actual available context/group if the editor offers one. No title/body/native-video limits were verified while logged out.
+- Keep the main post as a founder discussion about a real design trade-off. Do not invent revenue, customer interviews, growth figures or a launch result to fit the audience.
+- Include one useful visual or actual hosted demo, with the source link as the trial path. Do not paste the whole media kit into one post.
+- Answer the discussion before considering a follow-up. No repeated promotional posting or requests to manufacture votes.

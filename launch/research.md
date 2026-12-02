@@ -2,6 +2,8 @@
 
 Accessed 30 November 2026. Direct quotations below are short; the findings are paraphrased. Format choices marked “editorial” are recommendations, not verified platform limits.
 
+**Update:** [Research dated 2 December 2026](research-2026-12-02.md) refreshes Indie Hackers, DevHunt, Peerlist and BetaList, adds Fazier/MicroLaunch, and rechecks the public release page. It supersedes conflicting older guidance: BetaList now explicitly requires a custom-domain product site, and DevHunt's developer-only restriction remains in force. This original register is retained as the dated audit trail.
+
 ## Findings that change this launch
 
 1. **There is no public binary release yet.** The public [release page](https://github.com/BotleApps/caddie/releases) showed “There aren’t any releases here”. Lead with source, demo and feedback. This is the most important distinction for the copy.

@@ -1,60 +1,84 @@
 # Email and newsletter outreach
 
-Use the launch email for existing subscribers or contacts who expect project updates. The editor pitch is for a publication you have checked for topic fit; do not send it as a bulk template.
+Subscriber / warm contacts announcement. For cold outreach, see the separate [email campaigns](../email-campaigns.md) — Campaigns A (early testers), B (creators) and C (press/editors) are written and ready there.
 
-Email hero: [launch hero](../media/images/launch-hero.png), resized for the email layout. Optional preview: [6s GIF](../media/videos/caddie-teaser-6s.gif), linked to an actual public demo destination after upload. Use a static fallback and meaningful alt text; embedded MP4 playback is not reliably supported by email clients. Avoid sending large video attachments unsolicited. Editor press assets, if requested: [hero](../media/images/launch-hero.png), [comparison](../media/images/product-hunt-compare.png) and [60s horizontal demo](../media/videos/caddie-walkthrough-60s-horizontal.mp4).
+**Images for this email:**
+- Hero above the fold: [launch-hero.png](../media/images/launch-hero.png) — resize to 600px wide; link to `https://github.com/BotleApps/caddie`
+- Optional second image after features: [product-hunt-compare.png](../media/images/product-hunt-compare.png)
+- Motion option: [caddie-teaser-6s.gif](../media/videos/caddie-teaser-6s.gif) linked to repo, with static fallback
 
-## Launch email subject
+---
+
+## Subject
 ```text
-Caddie: bring your travel options into one editable plan
+Caddie is live on GitHub — open-source trip planner
 ```
 
-## Launch email
+## Preview text (the grey line after subject in the inbox)
+```text
+Compare options, build an itinerary, skip the spreadsheet chaos.
+```
+
+## Body
 ```text
 Hi,
 
-I'm sharing Caddie, an open-source desktop planner for turning travel research into a trip you can manage.
+I've published Caddie, an open-source desktop app I've been building for
+planning complex trips — the kind with multiple stops, group budgets and
+too many browser tabs.
 
-Compare flight and stay options, choose activities, and keep the budget and itinerary connected. There is also a map, a preparation checklist and PDF export.
+[IMAGE: launch-hero.png — "Caddie trip planner workspace — trip overview, comparisons and daily plan" — linked to https://github.com/BotleApps/caddie]
 
-AI can help with research, but it is optional. Classic mode works with forms and a decision board. Trip storage is local SQLite; hosted AI and online research still use the network.
+Compare, don't just search.
+Flights, hotels and activities sit side by side. Choose one; the budget
+and itinerary update automatically. Keep the alternatives in view.
 
-The repository has the source setup instructions and a demo:
+AI is optional.
+Use Classic mode with no model attached. If you do connect a provider
+(Anthropic, OpenAI-compatible or a local model), it works with the same
+trip data.
+
+Local first.
+Everything saves in local SQLite on your machine. Hosted AI and web
+research still use the network — but there's no Caddie account or cloud
+sync.
+
+You still make the bookings.
+Caddie organises the decisions. The actual purchase happens on the
+provider's site.
+
+---
+
+It's currently source-only and tested on macOS. No published installer
+yet — the README has setup instructions.
+
+Source, demo and setup:
 https://github.com/BotleApps/caddie
 
-This is a source-first launch, tested on macOS. Public installers are not published yet. Guided launch footage uses staged responses, illustrative data and edited timings, not verified live prices. Hosted model costs are separate.
+The walkthrough uses staged sample data and edited timings, not live
+prices.
 
-If you try it, I'd love one concrete piece of feedback: where does the flow feel less clear than your existing planning method?
+If you try it, the most useful feedback is a step that felt unclear or
+a decision the comparison view didn't support well.
 
-Thanks for taking a look.
+Thanks for being here.
+[Your name]
 ```
 
-## Follow-up · send only after a real response or to the expected update list
+## Follow-up · only after a real response
 ```text
-Subject: A closer look at Caddie's comparison workflow
+Subject: A closer look at Caddie's comparison view
 
-One part of Caddie worth a closer look is the stay comparison view: price, rating, location, comfort and flexibility sit alongside the options, and your chosen stay feeds the trip budget and itinerary.
+[IMAGE: product-hunt-compare.png — "Side-by-side hotel comparison with budget view" — linked to https://github.com/BotleApps/caddie]
 
-The README includes a screenshot and a short demo:
-https://github.com/BotleApps/caddie
+The step I'd most like your read on: choosing a hotel while keeping the
+alternatives visible and the budget consistent.
 
-If setup is the part stopping you from trying it, a note about your OS and the step that blocked you would help prioritise the next improvement.
-```
+The comparison view puts price, comfort, location and flexibility side
+by side. Choose one and the itinerary updates. The other options stay
+in the plan until you remove them.
 
-## Relevant newsletter/editor pitch
-```text
-Subject: Open-source desktop travel planner for your tools coverage
-
-Hello,
-
-I maintain Caddie, an Apache-2.0 desktop application that turns travel research into structured options, comparisons, budgets and itineraries.
-
-The technical angle is optional AI over the same local SQLite model used by a manual Classic interface. The user can inspect and change the plan, and handles bookings themselves.
-
-Source setup and the repository demo:
-https://github.com/BotleApps/caddie
-
-It is currently source-first and tested on macOS; public installers are not yet published. If that fits your open-source or local-first software coverage, I'm happy to answer implementation questions.
-
-Thank you for considering it.
+If setup blocked you, the step that failed and your OS is the most
+useful thing to know:
+https://github.com/BotleApps/caddie/issues
 ```
