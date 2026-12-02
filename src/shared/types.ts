@@ -263,6 +263,10 @@ export type UiMode = 'auto' | 'ai' | 'classic'
 export interface ModelInfo {
   id: string
   name: string
+  /** Input cost per 1M tokens (USD), if available. */
+  costInput?: number
+  /** Output cost per 1M tokens (USD), if available. */
+  costOutput?: number
 }
 
 export interface Settings {

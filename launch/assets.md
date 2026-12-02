@@ -28,12 +28,14 @@ Paths refer to finished local files. Upload them in the publishing flow; do not 
 | YouTube | 90s horizontal demo + `media/images/youtube-prompt.png` | Separate 30s vertical Short; `youtube-choice.png` alternative thumbnail |
 | TikTok | 30s vertical launch + reel cover | 15s promo or 60s vertical walkthrough |
 | Facebook | 30s square launch on Page | Launch hero for a relevant group |
-| Peerlist | Trip and Compare gallery frames | 30s horizontal launch if supported |
+| Peerlist | Up to four project covers: hero, Compare, Itinerary, Prepare | Actual hosted URL for 60s horizontal demo; check form requirements |
 | Uneed | Launch hero and Trip gallery frame | 30s horizontal launch if supported |
-| BetaList | Launch hero and Trip gallery frame, if accepted | 30s horizontal launch if supported |
+| BetaList | Opaque icon and landscape gallery, after homepage/access readiness | Roughly 4:3 framing recommended; optional video must be a real YouTube URL |
 | GitHub | Upload/host 60s horizontal demo before announcement | Launch hero or 6s GIF; avoid committing every large video blindly |
 | Email | Resized hero linked to a real public demo | Optional GIF with static fallback; no assumed embedded MP4 playback |
 | Communities | 30s horizontal for Discord/Slack; vertical for WhatsApp/Telegram | Hero if video is unsuitable; check group/file limits |
+| Fazier | Icon, hero and gallery frames | 30s or 60s horizontal demo if supported; confirm source-only eligibility |
+| MicroLaunch | Icon, hero and feature gallery frames | 60s horizontal demo or 30s preview; confirm submission/hosting requirements |
 
 Use the [gallery](media/index.html) to locate/download these files. The 15s promo is abbreviated; 60s/90s cuts give the workflow more viewing time. YouTube chapters and short-video sequences match their specified cut, not every version.
 

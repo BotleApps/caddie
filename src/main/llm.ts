@@ -68,8 +68,16 @@ export async function listModels(): Promise<ModelInfo[]> {
   }
   const res = await fetch(`${c.llmBaseUrl}/models`, { headers: openaiHeaders(c.key), signal })
   await ensureOk(res, 'Listing models')
-  const body = (await res.json()) as { data?: { id: string }[] }
-  return (body.data ?? []).map((m) => ({ id: m.id, name: m.id })).sort((a, b) => a.id.localeCompare(b.id))
+  const body = (await res.json()) as { 
+    data?: Array<{ id: string; pricing?: { prompt?: number; completion?: number } }> 
+  }
+  return (body.data ?? [])
+    .map((m) => ({
+      id: m.id,
+      name: m.id,
+      ...(m.pricing ? { costInput: m.pricing.prompt, costOutput: m.pricing.completion } : {})
+    }))
+    .sort((a, b) => a.id.localeCompare(b.id))
 }
 
 /** Streams one completion, returning the final text and any tool calls requested. */

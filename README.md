@@ -92,8 +92,10 @@ Because the installers are not yet signed with a paid developer certificate, you
 Open **Settings** (gear icon) to connect a model, or skip this step and use **Classic mode**:
 
 1. Choose a provider:
-   * **Anthropic** (requires an API key)
-   * **OpenAI-compatible** — works with OpenAI, or free local models via [Ollama](https://ollama.com) (`http://localhost:11434/v1`) and LM Studio.
+   * **Anthropic** or **OpenAI** — direct, requires an API key.
+   * **Google Gemini** and **OpenRouter** — hosted, requires an API key.
+   * **Ollama** (`http://localhost:11434/v1`) and **LM Studio** — free local models, no key.
+   * **Custom** — any other Anthropic or OpenAI-compatible endpoint.
 2. Enter your API key (if required) and click **Connect & load models**.
 3. Pick any model that supports **tool calling** (most modern models do).
 

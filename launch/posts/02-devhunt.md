@@ -1,12 +1,12 @@
 # DevHunt
 
-Research: R2–R3. **Conditional channel.** Caddie is an end-user travel planner, not an SDK, API or developer utility. The FAQ excludes non-developer tools, while the homepage showed some outside the vote. Use the enquiry first; the copy below is ready if the team confirms the appropriate listing route.
+Research refreshed **2 December 2026**: R29 in [the new source register](../research-2026-12-02.md). **Not currently a confirmed fit.** The current FAQ explicitly excludes non-developer tools. Caddie is an end-user travel planner, not an SDK, API or developer utility. Use the enquiry first; listing and maker-comment copy below is conditional on an explicit appropriate route being confirmed. A historical non-developer listing area is not an exemption.
 
 ## Fit enquiry
 ```text
 Hi DevHunt team, I'm the maker of Caddie, an Apache-2.0 desktop travel-planning app built with Electron, React and SQLite.
 
-It is an end-user application, rather than a developer tool. I noticed the FAQ's developer-only guidance and the homepage's separate non-developer listings. Is there an appropriate listing route for a project like this, or should I use another launch platform?
+It is an end-user application, rather than a developer tool. Your current FAQ says non-developer tools are not accepted. Is there a separate appropriate discovery route for a project like this, or should I skip DevHunt?
 
 Repo and demo: https://github.com/BotleApps/caddie
 
@@ -36,7 +36,27 @@ The source and demo are available on GitHub. Current launch testing is on macOS;
 https://github.com/BotleApps/caddie
 ```
 
-At research time, the FAQ listed free listings and a $49 weekly launch. Recheck pricing and eligibility in the actual form. This kit does not recommend paying for a developer-tool launch on the strength of being open source alone.
+## Conditional maker comment
+```text
+I'm the maker of Caddie, a source-first desktop travel planner built with Electron, React, TypeScript and SQLite.
+
+The product decision is to keep the plan independent of the assistant: trips, stops, needs and options remain editable in both AI and manual Classic mode. Choosing a stay updates the package budget and itinerary through shared planning records.
+
+Caddie is an end-user app, not a developer SDK. Hosted AI may cost money, research uses the network, and users make their own bookings. The source is Apache-2.0; current launch testing is on macOS, with no published installers yet.
+
+The workflow demo uses staged responses, illustrative travel data and edited timings, not a live search or local-model benchmark.
+
+Source setup and demo: https://github.com/BotleApps/caddie
+```
+
+Post this only after eligibility is resolved. Do not claim approval merely because the submission form is accessible.
+
+## Submission checklist
+
+- Use the [official sign-in/submission route](https://devhunt.org/login?next=submit) only after fit confirmation.
+- Prepare name, website, description, logo and screenshots, as listed in the FAQ. Exact signed-in character/media limits were not verified.
+- The FAQ distinguishes **free listing** from a **$49 weekly launch**; boosts are extra. Check checkout before paying and do not label a paid launch free.
+- Skip the channel if Caddie is not eligible. Do not relabel it as an API/SDK or imply developer-only features that do not exist.
 
 ## Media if eligibility is confirmed
 
