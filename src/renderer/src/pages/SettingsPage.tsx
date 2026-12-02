@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Check, CheckCircle2, ChevronRight, Edit2, ExternalLink, KeyRound, Loader2, PlugZap, XCircle } from 'lucide-react'
+import { ArrowLeft, AlertCircle, Check, CheckCircle2, ChevronRight, Edit2, ExternalLink, KeyRound, Loader2, PlugZap, XCircle } from 'lucide-react'
 import { CURRENCIES } from '@shared/domain'
 import type { LlmProvider, ModelInfo, Settings, UiMode } from '@shared/types'
 import { TopBar } from '@/components/TopBar'
@@ -27,16 +27,20 @@ export default function SettingsPage() {
   const [apiKey, setApiKey] = useState('')
   const [models, setModels] = useState<ModelInfo[]>([])
   const [filter, setFilter] = useState('')
+  const [selectedModel, setSelectedModel] = useState<string>('')
   const [maxTokens, setMaxTokens] = useState('8192')
   const [conn, setConn] = useState<{ state: 'idle' | 'loading' | 'ok' | 'error'; message?: string }>({ state: 'idle' })
   const [isEditing, setIsEditing] = useState(false)
+  const [hasUnsavedAIChanges, setHasUnsavedAIChanges] = useState(false)
 
   // Interface state
   const [uiMode, setUiMode] = useState<UiMode>('auto')
+  const [hasUnsavedInterfaceChanges, setHasUnsavedInterfaceChanges] = useState(false)
 
   // Defaults state
   const [currency, setCurrency] = useState('INR')
   const [homeArea, setHomeArea] = useState('')
+  const [hasUnsavedDefaultsChanges, setHasUnsavedDefaultsChanges] = useState(false)
 
   const active = useMemo<ProviderPreset>(() => PROVIDERS.find((p) => p.id === providerId) ?? PROVIDERS[0], [providerId])
   const isCustom = active.id === 'custom'
@@ -54,6 +58,7 @@ export default function SettingsPage() {
       setProvider(s.llmProvider)
       setBaseUrl(s.llmBaseUrl)
       setMaxTokens(String(s.llmMaxTokens))
+      setSelectedModel(s.llmModel)
       setUiMode(s.uiMode)
       setCurrency(s.defaultCurrency)
       setHomeArea(s.homeArea)
@@ -61,12 +66,27 @@ export default function SettingsPage() {
     })
   }, [])
 
+  // Warn on unsaved changes when navigating away
+  useEffect(() => {
+    const hasUnsaved = hasUnsavedAIChanges || hasUnsavedInterfaceChanges || hasUnsavedDefaultsChanges
+    if (!hasUnsaved) return
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [hasUnsavedAIChanges, hasUnsavedInterfaceChanges, hasUnsavedDefaultsChanges])
+
   const notify = (msg: string): void => {
     toast.success(msg)
   }
 
   const resetModels = (): void => {
     setModels([])
+    setSelectedModel('')
     setConn({ state: 'idle' })
   }
 
@@ -75,6 +95,7 @@ export default function SettingsPage() {
     setProvider(p.protocol)
     if (p.id !== 'custom') setBaseUrl(p.baseUrl)
     resetModels()
+    setHasUnsavedAIChanges(true)
   }
 
   async function connect(): Promise<void> {
@@ -93,37 +114,64 @@ export default function SettingsPage() {
       const list = await window.api.settings.listModels()
       setModels(list)
       setConn({ state: 'ok', message: `Connected · ${list.length} model${list.length === 1 ? '' : 's'} available` })
-      if (list.length && !list.some((m) => m.id === saved.llmModel))
-        setSettings(await useSettings.getState().update({ llmModel: list[0].id }))
+      if (list.length && !list.some((m) => m.id === saved.llmModel)) {
+        setSelectedModel(list[0].id)
+      } else {
+        setSelectedModel(saved.llmModel)
+      }
+      setHasUnsavedAIChanges(true)
     } catch (err) {
       setConn({ state: 'error', message: cleanError(err) })
     }
   }
 
-  async function chooseModel(id: string): Promise<void> {
+  function chooseModel(id: string): void {
+    setSelectedModel(id)
+    setHasUnsavedAIChanges(true)
+  }
+
+  function updateTokens(value: string): void {
+    setMaxTokens(value)
+    setHasUnsavedAIChanges(true)
+  }
+
+  async function saveAISettings(): Promise<void> {
     const n = Math.round(Number(maxTokens))
     if (!Number.isFinite(n) || n <= 0) {
       notify('Invalid token count')
       return
     }
-    setSettings(await useSettings.getState().update({ llmModel: id, llmMaxTokens: n }))
-    notify('Model and tokens saved')
-  }
-
-  async function updateTokens(value: string): Promise<void> {
-    setMaxTokens(value)
-    const n = Math.round(Number(value))
-    if (Number.isFinite(n) && n > 0) {
-      await useSettings.getState().update({ llmMaxTokens: n })
+    if (!selectedModel) {
+      notify('Please select a model')
+      return
+    }
+    try {
+      const saved = await useSettings.getState().update({ llmModel: selectedModel, llmMaxTokens: n })
+      setSettings(saved)
+      setHasUnsavedAIChanges(false)
+      notify('AI settings saved')
+    } catch (err) {
+      notify(cleanError(err))
     }
   }
 
-  async function saveSettings(): Promise<void> {
+  async function saveInterfaceSettings(): Promise<void> {
     try {
-      await useSettings.getState().update({ uiMode, defaultCurrency: currency, homeArea })
-      setIsEditing(false)
+      await useSettings.getState().update({ uiMode })
+      setHasUnsavedInterfaceChanges(false)
       setSection('menu')
-      notify('Settings saved')
+      notify('Interface settings saved')
+    } catch (err) {
+      notify(cleanError(err))
+    }
+  }
+
+  async function saveDefaultsSettings(): Promise<void> {
+    try {
+      await useSettings.getState().update({ defaultCurrency: currency, homeArea })
+      setHasUnsavedDefaultsChanges(false)
+      setSection('menu')
+      notify('Default settings saved')
     } catch (err) {
       notify(cleanError(err))
     }
@@ -133,6 +181,22 @@ export default function SettingsPage() {
     await useSettings.getState().update({ llmApiKey: '' })
     setApiKey('')
     resetModels()
+  }
+
+  function handleSectionChange(newSection: Section): void {
+    if (section === 'ai' && hasUnsavedAIChanges) {
+      const confirmed = window.confirm('You have unsaved AI settings changes. Are you sure you want to leave without saving?')
+      if (!confirmed) return
+    }
+    if (section === 'interface' && hasUnsavedInterfaceChanges) {
+      const confirmed = window.confirm('You have unsaved interface changes. Are you sure you want to leave without saving?')
+      if (!confirmed) return
+    }
+    if (section === 'defaults' && hasUnsavedDefaultsChanges) {
+      const confirmed = window.confirm('You have unsaved default settings changes. Are you sure you want to leave without saving?')
+      if (!confirmed) return
+    }
+    setSection(newSection)
   }
 
   const aiConfigured = settings?.aiConfigured
@@ -156,7 +220,7 @@ export default function SettingsPage() {
               <div className="mt-8 space-y-2">
                 {/* AI Connection */}
                 <button
-                  onClick={() => setSection('ai')}
+                  onClick={() => handleSectionChange('ai')}
                   className={cn(
                     'w-full flex items-center justify-between gap-4 rounded-xl border px-4 py-3 text-left transition hover:border-sand-400',
                     'border-sand-200 bg-white/70'
@@ -173,7 +237,7 @@ export default function SettingsPage() {
 
                 {/* Interface */}
                 <button
-                  onClick={() => setSection('interface')}
+                  onClick={() => handleSectionChange('interface')}
                   className={cn(
                     'w-full flex items-center justify-between gap-4 rounded-xl border px-4 py-3 text-left transition hover:border-sand-400',
                     'border-sand-200 bg-white/70'
@@ -188,7 +252,7 @@ export default function SettingsPage() {
 
                 {/* Defaults */}
                 <button
-                  onClick={() => setSection('defaults')}
+                  onClick={() => handleSectionChange('defaults')}
                   className={cn(
                     'w-full flex items-center justify-between gap-4 rounded-xl border px-4 py-3 text-left transition hover:border-sand-400',
                     'border-sand-200 bg-white/70'
@@ -205,14 +269,9 @@ export default function SettingsPage() {
           ) : section === 'ai' ? (
             <>
               <div className="mb-6 flex items-center justify-between">
-                <Button variant="ghost" size="sm" onClick={() => setSection('menu')}>
+                <Button variant="ghost" size="sm" onClick={() => handleSectionChange('menu')}>
                   <ArrowLeft /> Back
                 </Button>
-                {aiConfigured && !isEditing && (
-                  <Button variant="ghost" size="sm" onClick={() => setIsEditing(true)}>
-                    <Edit2 className="size-4" /> Edit
-                  </Button>
-                )}
               </div>
 
               {aiConfigured && !isEditing ? (
@@ -235,10 +294,22 @@ export default function SettingsPage() {
                       <div className="mt-1 text-sm text-ink-900">{maxTokens}</div>
                     </div>
                   </div>
+                  <Button variant="ghost" size="sm" onClick={() => setIsEditing(true)} className="mt-4">
+                    <Edit2 className="size-4" /> Edit
+                  </Button>
                 </Card>
               ) : (
                 <>
                   <h2 className="text-lg font-semibold mb-4">AI Connection</h2>
+
+                  {hasUnsavedAIChanges && (
+                    <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2">
+                      <AlertCircle className="size-4 text-amber-600 mt-0.5 shrink-0" />
+                      <div className="text-sm text-amber-800">
+                        <strong>Unsaved changes.</strong> Click "Save AI Settings" to persist your selections.
+                      </div>
+                    </div>
+                  )}
 
                   <div className="space-y-4">
                     <Field label="Provider">
@@ -264,6 +335,7 @@ export default function SettingsPage() {
                           onChange={(p) => {
                             setProvider(p)
                             resetModels()
+                            setHasUnsavedAIChanges(true)
                           }}
                           options={[
                             { value: 'anthropic', label: 'Anthropic API' },
@@ -282,6 +354,7 @@ export default function SettingsPage() {
                         onChange={(e) => {
                           setBaseUrl(e.target.value)
                           resetModels()
+                          setHasUnsavedAIChanges(true)
                         }}
                         placeholder={provider === 'anthropic' ? 'https://api.anthropic.com' : 'https://api.openai.com/v1'}
                       />
@@ -380,16 +453,25 @@ export default function SettingsPage() {
 
                       <div className="mt-4 space-y-2 max-h-96 overflow-y-auto">
                         {visible.map((m) => {
-                          const active = settings?.llmModel === m.id
+                          const isSelected = selectedModel === m.id
                           const hasCost = m.costInput !== undefined && m.costOutput !== undefined
+                          const compatIcon =
+                            m.compatibility === 'full' ? '✅' : m.compatibility === 'partial' ? '⚠️' : '❌'
+                          const compatColor =
+                            m.compatibility === 'full'
+                              ? 'text-ocean-600'
+                              : m.compatibility === 'partial'
+                                ? 'text-amber-600'
+                                : 'text-coral-600'
                           return (
                             <button
                               key={m.id}
                               type="button"
-                              onClick={() => void chooseModel(m.id)}
+                              onClick={() => chooseModel(m.id)}
+                              disabled={m.compatibility === 'broken'}
                               className={cn(
-                                'w-full flex items-start gap-3 rounded-lg border px-3 py-2.5 text-left transition',
-                                active
+                                'w-full flex items-start gap-3 rounded-lg border px-3 py-2.5 text-left transition disabled:opacity-50 disabled:cursor-not-allowed',
+                                isSelected
                                   ? 'border-ocean-500 bg-ocean-50 ring-2 ring-ocean-500/20'
                                   : 'border-sand-200 bg-white/70 hover:border-sand-400'
                               )}
@@ -397,10 +479,10 @@ export default function SettingsPage() {
                               <span
                                 className={cn(
                                   'flex size-4 shrink-0 items-center justify-center rounded-full border mt-0.5',
-                                  active ? 'border-ocean-600 bg-ocean-600' : 'border-sand-400'
+                                  isSelected ? 'border-ocean-600 bg-ocean-600' : 'border-sand-400'
                                 )}
                               >
-                                {active && <Check className="size-2.5 text-white" />}
+                                {isSelected && <Check className="size-2.5 text-white" />}
                               </span>
                               <div className="flex-1 min-w-0">
                                 <div className="font-medium text-sm text-ink-900 truncate">{m.name}</div>
@@ -412,15 +494,20 @@ export default function SettingsPage() {
                                     💵 ${(m.costInput! / 1_000_000).toFixed(6)}/1K in · ${(m.costOutput! / 1_000_000).toFixed(6)}/1K out
                                   </div>
                                 )}
+                                {m.compatibility && m.compatibility !== 'full' && (
+                                  <div className={cn('mt-1 text-xs', compatColor)}>
+                                    {compatIcon} {m.compatibilityReason}
+                                  </div>
+                                )}
                               </div>
                             </button>
                           )
                         })}
                       </div>
 
-                      {settings?.llmModel && (
+                      {selectedModel && (
                         <div className="mt-6 p-3 bg-ocean-50 rounded-lg border border-ocean-200">
-                          <div className="text-xs font-medium text-ocean-900 mb-3">Model selected: {settings.llmModel}</div>
+                          <div className="text-xs font-medium text-ocean-900 mb-3">Model selected: {selectedModel}</div>
                           <Field label="Max reply tokens" className="mb-0">
                             <Input
                               type="number"
@@ -428,13 +515,38 @@ export default function SettingsPage() {
                               max={64000}
                               step={256}
                               value={maxTokens}
-                              onChange={(e) => void updateTokens(e.target.value)}
+                              onChange={(e) => updateTokens(e.target.value)}
                               className="w-40"
                             />
                           </Field>
                           <p className="mt-2 text-xs text-ocean-700">Updated instantly as you type</p>
                         </div>
                       )}
+
+                      <div className="mt-6 flex gap-2">
+                        <Button
+                          variant="primary"
+                          onClick={saveAISettings}
+                          disabled={!selectedModel || !hasUnsavedAIChanges}
+                        >
+                          Save AI Settings
+                        </Button>
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            if (hasUnsavedAIChanges) {
+                              const confirmed = window.confirm(
+                                'You have unsaved changes. Are you sure you want to discard them?'
+                              )
+                              if (!confirmed) return
+                              setHasUnsavedAIChanges(false)
+                            }
+                            handleSectionChange('menu')
+                          }}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
                     </>
                   )}
                 </>
@@ -442,17 +554,31 @@ export default function SettingsPage() {
             </>
           ) : section === 'interface' ? (
             <>
-              <Button variant="ghost" size="sm" onClick={() => setSection('menu')} className="mb-6">
-                <ArrowLeft /> Back
-              </Button>
+              <div className="mb-6 flex items-center justify-between">
+                <Button variant="ghost" size="sm" onClick={() => handleSectionChange('menu')}>
+                  <ArrowLeft /> Back
+                </Button>
+              </div>
 
               <h2 className="text-lg font-semibold mb-4">Interface</h2>
+
+              {hasUnsavedInterfaceChanges && (
+                <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2">
+                  <AlertCircle className="size-4 text-amber-600 mt-0.5 shrink-0" />
+                  <div className="text-sm text-amber-800">
+                    <strong>Unsaved changes.</strong> Click "Save" to persist your selections.
+                  </div>
+                </div>
+              )}
 
               <Card className="p-6 space-y-4">
                 <Field label="UI Mode" hint="Auto enables AI mode when a model is configured">
                   <Segmented<UiMode>
                     value={uiMode}
-                    onChange={setUiMode}
+                    onChange={(v) => {
+                      setUiMode(v)
+                      setHasUnsavedInterfaceChanges(true)
+                    }}
                     options={[
                       { value: 'auto', label: 'Automatic' },
                       { value: 'ai', label: 'AI-first' },
@@ -463,25 +589,54 @@ export default function SettingsPage() {
               </Card>
 
               <div className="mt-6 flex gap-2">
-                <Button variant="primary" onClick={saveSettings}>
-                  Save settings
+                <Button variant="primary" onClick={saveInterfaceSettings} disabled={!hasUnsavedInterfaceChanges}>
+                  Save
                 </Button>
-                <Button variant="outline" onClick={() => setSection('menu')}>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    if (hasUnsavedInterfaceChanges) {
+                      const confirmed = window.confirm(
+                        'You have unsaved changes. Are you sure you want to discard them?'
+                      )
+                      if (!confirmed) return
+                      setHasUnsavedInterfaceChanges(false)
+                    }
+                    handleSectionChange('menu')
+                  }}
+                >
                   Cancel
                 </Button>
               </div>
             </>
           ) : section === 'defaults' ? (
             <>
-              <Button variant="ghost" size="sm" onClick={() => setSection('menu')} className="mb-6">
-                <ArrowLeft /> Back
-              </Button>
+              <div className="mb-6 flex items-center justify-between">
+                <Button variant="ghost" size="sm" onClick={() => handleSectionChange('menu')}>
+                  <ArrowLeft /> Back
+                </Button>
+              </div>
 
               <h2 className="text-lg font-semibold mb-4">Defaults</h2>
 
+              {hasUnsavedDefaultsChanges && (
+                <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2">
+                  <AlertCircle className="size-4 text-amber-600 mt-0.5 shrink-0" />
+                  <div className="text-sm text-amber-800">
+                    <strong>Unsaved changes.</strong> Click "Save" to persist your selections.
+                  </div>
+                </div>
+              )}
+
               <Card className="p-6 space-y-4">
                 <Field label="Currency for new trips">
-                  <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                  <Select
+                    value={currency}
+                    onChange={(e) => {
+                      setCurrency(e.target.value)
+                      setHasUnsavedDefaultsChanges(true)
+                    }}
+                  >
                     {CURRENCIES.map((c) => (
                       <option key={c}>{c}</option>
                     ))}
@@ -491,17 +646,32 @@ export default function SettingsPage() {
                 <Field label="Home address or area">
                   <Input
                     value={homeArea}
-                    onChange={(e) => setHomeArea(e.target.value)}
+                    onChange={(e) => {
+                      setHomeArea(e.target.value)
+                      setHasUnsavedDefaultsChanges(true)
+                    }}
                     placeholder="e.g. Indiranagar, Bengaluru"
                   />
                 </Field>
               </Card>
 
               <div className="mt-6 flex gap-2">
-                <Button variant="primary" onClick={saveSettings}>
-                  Save settings
+                <Button variant="primary" onClick={saveDefaultsSettings} disabled={!hasUnsavedDefaultsChanges}>
+                  Save
                 </Button>
-                <Button variant="outline" onClick={() => setSection('menu')}>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    if (hasUnsavedDefaultsChanges) {
+                      const confirmed = window.confirm(
+                        'You have unsaved changes. Are you sure you want to discard them?'
+                      )
+                      if (!confirmed) return
+                      setHasUnsavedDefaultsChanges(false)
+                    }
+                    handleSectionChange('menu')
+                  }}
+                >
                   Cancel
                 </Button>
               </div>
