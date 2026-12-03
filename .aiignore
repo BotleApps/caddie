@@ -1,0 +1,25 @@
+# Files excluded from AI context scanning.
+# SVGs are not accepted by the upstream image API (only image/jpeg, image/png, image/gif, image/webp
+# are valid). Exclude them to prevent HTTP 400 errors when the agent reads images from the repo.
+# PNG exports exist for every SVG listed here.
+
+# Brand source SVGs (PNG exports are in magic-cove/ alongside these)
+magic-cove/*.svg
+
+# App renderer SVGs (Vite imports them as URLs; PNG equivalents also exist)
+src/renderer/src/assets/*.svg
+
+# Build output and intermediates
+out/
+build/
+node_modules/
+*.woff2
+*.woff
+*.ttf
+*.otf
+*.icns
+*.ico
+*.m4a
+*.mp3
+*.wav
+*.aac

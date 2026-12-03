@@ -263,6 +263,16 @@ export type UiMode = 'auto' | 'ai' | 'classic'
 export interface ModelInfo {
   id: string
   name: string
+  /** Input cost per 1M tokens (USD), if available. */
+  costInput?: number
+  /** Output cost per 1M tokens (USD), if available. */
+  costOutput?: number
+  /** Tool calling compatibility: 'full' (works great), 'partial' (may have issues), 'broken' (known to fail). */
+  compatibility?: 'full' | 'partial' | 'broken'
+  /** Reason why compatibility is not full (e.g. 'Requires thought_signature for tool calling'). */
+  compatibilityReason?: string
+  /** Suggestion for which model to use instead if this one has issues. */
+  compatibilitySuggestion?: string
 }
 
 export interface Settings {

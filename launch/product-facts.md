@@ -2,6 +2,8 @@
 
 Checked against the repository and public release page on 30 November 2026.
 
+Release-page recheck **2 December 2026**: the public GitHub Releases page still showed no published releases. Other source/feature evidence below retains its original review date; this recheck does not claim fresh cross-platform testing.
+
 ## Core positioning
 
 **One line:** An open-source desktop workbench for turning travel research into an organised trip.
