@@ -24,6 +24,36 @@ export interface ProviderPreset {
 
 export const PROVIDERS: ProviderPreset[] = [
   {
+    id: 'google',
+    label: 'Google Gemini',
+    tagline: 'Free tier available · Gemini Flash & Pro',
+    protocol: 'openai',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    keyRequired: true,
+    keyHelp: { text: 'Get a free API key', url: 'https://aistudio.google.com/apikey' },
+    docsUrl: 'https://ai.google.dev/api/rest'
+  },
+  {
+    id: 'ollama',
+    label: 'Ollama',
+    tagline: 'Free · local models on this Mac',
+    protocol: 'openai',
+    baseUrl: 'http://localhost:11434/v1',
+    keyRequired: false,
+    local: true,
+    docsUrl: 'https://ollama.ai'
+  },
+  {
+    id: 'lmstudio',
+    label: 'LM Studio',
+    tagline: 'Free · local models on this Mac',
+    protocol: 'openai',
+    baseUrl: 'http://localhost:1234/v1',
+    keyRequired: false,
+    local: true,
+    docsUrl: 'https://lmstudio.ai'
+  },
+  {
     id: 'anthropic',
     label: 'Anthropic',
     tagline: 'Claude models, direct',
@@ -44,16 +74,6 @@ export const PROVIDERS: ProviderPreset[] = [
     docsUrl: 'https://platform.openai.com/docs/api-reference'
   },
   {
-    id: 'google',
-    label: 'Google Gemini',
-    tagline: 'Gemini 3.8 Flash, 2.5 Pro via OpenAI-compatible API',
-    protocol: 'openai',
-    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    keyRequired: true,
-    keyHelp: { text: 'Get your API key', url: 'https://aistudio.google.com/apikey' },
-    docsUrl: 'https://ai.google.dev/api/rest'
-  },
-  {
     id: 'openrouter',
     label: 'OpenRouter',
     tagline: 'One key, hundreds of models',
@@ -62,26 +82,6 @@ export const PROVIDERS: ProviderPreset[] = [
     keyRequired: true,
     keyHelp: { text: 'Get your API key', url: 'https://openrouter.ai/keys' },
     docsUrl: 'https://openrouter.ai/docs/api'
-  },
-  {
-    id: 'ollama',
-    label: 'Ollama',
-    tagline: 'Free local models',
-    protocol: 'openai',
-    baseUrl: 'http://localhost:11434/v1',
-    keyRequired: false,
-    local: true,
-    docsUrl: 'https://ollama.ai'
-  },
-  {
-    id: 'lmstudio',
-    label: 'LM Studio',
-    tagline: 'Free local models',
-    protocol: 'openai',
-    baseUrl: 'http://localhost:1234/v1',
-    keyRequired: false,
-    local: true,
-    docsUrl: 'https://lmstudio.ai'
   },
   {
     id: 'proxy-anthropic',

@@ -21,7 +21,7 @@ export default function SettingsPage() {
   const [section, setSection] = useState<Section>('menu')
 
   // AI Connection state
-  const [providerId, setProviderId] = useState<string>('ollama')
+  const [providerId, setProviderId] = useState<string>('google')
   const [provider, setProvider] = useState<LlmProvider>('openai')
   const [baseUrl, setBaseUrl] = useState('')
   const [apiKey, setApiKey] = useState('')
@@ -322,7 +322,11 @@ export default function SettingsPage() {
                       >
                         {PROVIDERS.map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.label}
+                            {p.id === 'google'
+                              ? `${p.label} — free tier`
+                              : p.local
+                                ? `${p.label} — free`
+                                : p.label}
                           </option>
                         ))}
                       </Select>
@@ -388,25 +392,33 @@ export default function SettingsPage() {
                           </Button>
                         )}
                       </div>
+                      
                       {active.keyHelp && !settings?.apiKeySet && (
-                        <a
-                          href={active.keyHelp.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mt-1 inline-flex items-center gap-1 text-xs text-ocean-700 hover:underline"
-                        >
-                          {active.keyHelp.text} <ExternalLink className="size-3" />
-                        </a>
+                        <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                          <p className="text-xs font-medium text-blue-900 mb-2">Get API key here:</p>
+                          <a
+                            href={active.keyHelp.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs text-blue-700 hover:text-blue-900 break-all font-mono hover:underline flex items-center gap-1"
+                          >
+                            {active.keyHelp.url}
+                            <ExternalLink className="size-3 shrink-0" />
+                          </a>
+                        </div>
                       )}
+                      
                       {active.docsUrl && (
-                        <a
-                          href={active.docsUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mt-1 ml-3 inline-flex items-center gap-1 text-xs text-ink-500 hover:text-ink-700 hover:underline"
-                        >
-                          Docs <ExternalLink className="size-3" />
-                        </a>
+                        <div className="mt-2">
+                          <a
+                            href={active.docsUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs text-ink-600 hover:text-ink-900 hover:underline inline-flex items-center gap-1"
+                          >
+                            📚 Documentation <ExternalLink className="size-3" />
+                          </a>
+                        </div>
                       )}
                     </Field>
 

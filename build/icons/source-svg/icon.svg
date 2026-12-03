@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title description">
+  <title id="title">Caddie — Magic Cove, dark</title>
+  <desc id="description">A violet-to-coral C cradles a golden sunset and two waves. A golden four-point sparkle marks the opening, on a midnight rounded-square tile.</desc>
+  <defs>
+    <linearGradient id="base" x2="1" y2="1"><stop stop-color="#1b1430"/><stop offset="1" stop-color="#090b13"/></linearGradient>
+    <linearGradient id="brand" gradientUnits="userSpaceOnUse" x1="265" y1="260" x2="720" y2="765"><stop stop-color="#a978ff"/><stop offset=".44" stop-color="#f25caa"/><stop offset="1" stop-color="#ffab59"/></linearGradient>
+    <linearGradient id="gold" x2=".4" y2="1"><stop stop-color="#fff0b8"/><stop offset="1" stop-color="#ff9b53"/></linearGradient>
+    <radialGradient id="haze"><stop stop-color="#d75b91" stop-opacity=".12"/><stop offset="1" stop-color="#d75b91" stop-opacity="0"/></radialGradient>
+    <filter id="bloom" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="11"/></filter>
+    <path id="c" d="M689 327 A261 261 0 1 0 689 697" fill="none" stroke="url(#brand)" stroke-width="100" stroke-linecap="round"/>
+    <path id="spark" d="M746 347 C758 409 777 429 836 440 C777 451 758 471 746 533 C734 471 715 451 656 440 C715 429 734 409 746 347Z"/>
+  </defs>
+  <g id="tile">
+    <rect width="1024" height="1024" rx="230" fill="url(#base)"/>
+    <rect x="1.5" y="1.5" width="1021" height="1021" rx="229" fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="3"/>
+    <circle cx="512" cy="512" r="405" fill="url(#haze)"/>
+  </g>
+  <g id="mark">
+    <use href="#c" filter="url(#bloom)" opacity=".3"/>
+    <use href="#c"/>
+    <circle cx="485" cy="468" r="59" fill="url(#gold)"/>
+    <path d="M369 564 Q421 532 480 562 T596 557" fill="none" stroke="url(#brand)" stroke-width="30" stroke-linecap="round"/>
+    <path d="M411 619 Q450 601 485 617 T553 615" fill="none" stroke="#fa969e" stroke-opacity=".53" stroke-width="19" stroke-linecap="round"/>
+    <use href="#spark" fill="url(#gold)" filter="url(#bloom)" opacity=".32"/>
+    <use href="#spark" fill="url(#gold)"/>
+    <path d="M821 290 Q825 319 852 324 Q825 329 821 358 Q817 329 790 324 Q817 319 821 290Z" fill="#eed7ff"/>
+  </g>
+</svg>
