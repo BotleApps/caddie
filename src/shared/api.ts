@@ -54,7 +54,8 @@ export interface Api {
   settings: {
     get(): Promise<Settings>
     set(input: SettingsInput): Promise<Settings>
-    listModels(): Promise<ModelInfo[]>
+    /** Lists models; pass a draft endpoint to try it without saving. */
+    listModels(draft?: Pick<SettingsInput, 'llmProvider' | 'llmBaseUrl' | 'llmApiKey'>): Promise<ModelInfo[]>
   }
   browser: {
     getState(): Promise<BrowserState>

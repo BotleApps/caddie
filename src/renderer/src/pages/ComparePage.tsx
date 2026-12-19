@@ -54,6 +54,14 @@ interface Row {
   better?: 'high' | 'low'
 }
 
+/** "20 Dec, 14:00" from an ISO date or datetime, read as local time. */
+const when = (v: string): string =>
+  new Date(v.length <= 10 ? `${v}T00:00:00` : v).toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    ...(v.length > 10 ? { hour: '2-digit', minute: '2-digit' } : {})
+  })
+
 export default function ComparePage() {
   const { trip, items, options } = useTrip()
   const { editOption, newOption, askAssistant } = useUi()
@@ -162,7 +170,7 @@ export default function ComparePage() {
       render: (o) =>
         o.startAt || o.endAt ? (
           <span className="text-xs">
-            {o.startAt?.replace('T', ' ')} {o.endAt && <>→ {o.endAt.replace('T', ' ')}</>}
+            {o.startAt && when(o.startAt)} {o.endAt && <>→ {when(o.endAt)}</>}
           </span>
         ) : (
           <span className="text-ink-400">—</span>
@@ -282,7 +290,7 @@ export default function ComparePage() {
   return (
     <div className="@container h-full">
     <div className="flex h-full flex-col @3xl:flex-row">
-      <aside className="max-h-56 w-full shrink-0 overflow-y-auto border-b border-sand-200 px-4 py-4 @3xl:max-h-none @3xl:w-64 @3xl:border-r @3xl:border-b-0 @3xl:py-6">
+      <aside aria-label="Needs to compare" className="max-h-56 w-full shrink-0 overflow-y-auto border-b border-sand-200 px-4 py-4 @3xl:max-h-none @3xl:w-64 @3xl:border-r @3xl:border-b-0 @3xl:py-6">
         <p className="px-2 text-[11px] font-semibold tracking-wider text-ink-400 uppercase">Compare</p>
         {KINDS.map((k) => {
           const list = items.filter((i) => i.kind === k.key)
@@ -341,6 +349,7 @@ export default function ComparePage() {
                   <span className="font-medium text-ink-500 tabular-nums">{weights[c.key]}</span>
                 </div>
                 <Slider
+                  label={`${c.label} weight`}
                   max={5}
                   value={weights[c.key]}
                   onChange={(v) => setWeights({ ...weights, [c.key]: v })}
@@ -418,7 +427,9 @@ export default function ComparePage() {
                 <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr>
-                      <th className="sticky left-0 z-10 w-44 min-w-44 bg-sand-50" />
+                      <th className="sticky left-0 z-10 w-44 min-w-44 bg-sand-50">
+                        <span className="sr-only">Compare</span>
+                      </th>
                       {columns.map((o) => (
                         <th
                           key={o.id}

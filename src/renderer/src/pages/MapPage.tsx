@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { toast } from '@/lib/toast'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -84,9 +85,11 @@ export default function MapPage() {
     if (!mapEl.current || map.current) return
     const m = L.map(mapEl.current, { zoomControl: false, attributionControl: true }).setView([20, 78], 4)
     L.control.zoom({ position: 'bottomright' }).addTo(m)
-    void fetchStyle().then((style) => {
-      if (map.current === m) maplibreGL({ style: style as never }).addTo(m)
-    })
+    fetchStyle()
+      .then((style) => {
+        if (map.current === m) maplibreGL({ style: style as never }).addTo(m)
+      })
+      .catch(() => toast.error('Map tiles unavailable', { text: 'Check your internet connection; pins still show.' }))
     layer.current = L.layerGroup().addTo(m)
     map.current = m
     return () => {
@@ -99,7 +102,11 @@ export default function MapPage() {
   useEffect(() => {
     const dest = trip?.destinations[0]
     if (!dest || placed.length) return
-    void window.api.geo.lookup(dest).then((c) => c && map.current?.setView([c.lat, c.lng], 11))
+    let stale = false
+    void window.api.geo.lookup(dest).then((c) => !stale && c && map.current?.setView([c.lat, c.lng], 11))
+    return () => {
+      stale = true
+    }
   }, [trip?.destinations[0], placed.length === 0])
 
   // Geocode transport endpoints; lookups are cached in the main process.
@@ -171,7 +178,7 @@ export default function MapPage() {
 
   return (
     <div className="flex h-full">
-      <aside className="flex w-80 shrink-0 flex-col border-r border-sand-200">
+      <aside aria-label="Places" className="flex w-80 shrink-0 flex-col border-r border-sand-200">
         <div className="space-y-2 border-b border-sand-200 p-4">
           <Segmented<Scope>
             value={scope}

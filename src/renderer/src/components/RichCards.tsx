@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { RecommendedBadge, useRecommendation } from './Recommended'
 import { SourceBadge } from './kind'
 import { activityIcon } from './ActivityRow'
-import { Tip } from './ui'
+import { CardTitle, Tip } from './ui'
 import { togglePackage } from '@/lib/actions'
 
 const MODE_ICON: Record<string, LucideIcon> = { flight: Plane, train: TrainFront, bus: Bus, car: Car, ferry: Ship }
@@ -45,9 +45,10 @@ const duration = (o: TripOption): string => {
 function PriceLine({ option, trip, total }: { option: TripOption; trip: Trip; total: number | null }) {
   const basis = [priceBasis(option, trip), `for ${partyLabel(trip)}`].filter(Boolean).join(' · ')
   return (
-    <div className="shrink-0 text-right">
+    // Capped so a long "per night × nights · for party" line wraps instead of squeezing the title into one word per line.
+    <div className="max-w-[48%] shrink-0 text-right">
       <p className="whitespace-nowrap font-display text-xl font-bold tracking-tight text-ink-900 tabular-nums">{total === 0 ? 'Free' : formatMoney(total, option.currency)}</p>
-      <p className="text-[11px] whitespace-nowrap text-ink-400">{basis}</p>
+      <p className="text-[11px] leading-snug text-ink-400">{basis}</p>
     </div>
   )
 }
@@ -122,16 +123,22 @@ function Hero({ option, kind, className, children }: { option: TripOption; kind:
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      {photos.map((p, i) => (
+      {photos.map((p, i) => {
+        // Only the outgoing, shown and next photo are mounted, so a page of cards doesn't download every gallery up front.
+        const near = (i - current + count) % count
+        if (near > 1 && near !== count - 1) return null
+        return (
         <img
           key={p}
           src={p}
           alt=""
+          loading="lazy"
           referrerPolicy="no-referrer"
           onError={() => setBroken((b) => [...b, p])}
           className={cn('absolute inset-0 size-full object-cover transition-opacity duration-700', i === current ? 'opacity-100' : 'opacity-0')}
         />
-      ))}
+        )
+      })}
       {!count && (
         <>
           <div className="hero-dots absolute inset-0 opacity-40 invert" />
@@ -203,7 +210,7 @@ const shell = (option: TripOption, recommended = false): string =>
   cn(
     'group relative cursor-pointer overflow-hidden rounded-3xl bg-white text-left shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-lift',
     option.selected || option.status === 'booked' ? 'ring-2 ring-ocean-500/60' : recommended ? 'ring-2 ring-sun-400/70' : 'ring-1 ring-sand-200',
-    option.status === 'rejected' && 'opacity-60'
+    option.status === 'rejected' && 'grayscale'
   )
 
 export function StayCard({ option, item, trip, onOpen }: { option: TripOption; item: Item; trip: Trip; onOpen: () => void }) {
@@ -213,7 +220,7 @@ export function StayCard({ option, item, trip, onOpen }: { option: TripOption; i
   const nights = nightsBetween(cin, cout)
   const rec = useRecommendation(option.id)
   return (
-    <div onClick={onOpen} className={cn(shell(option, !!rec), 'w-[290px] shrink-0')} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
+    <div onClick={onOpen} className={cn(shell(option, !!rec), 'w-[290px] shrink-0')}>
       <Hero option={option} kind="stay" className="h-28">
         <div className="absolute top-3 left-3">
           <StatusBadge option={option} />
@@ -235,7 +242,9 @@ export function StayCard({ option, item, trip, onOpen }: { option: TripOption; i
       </Hero>
       <div className="p-3.5">
         <div className="flex items-start justify-between gap-3">
-          <h4 className="min-w-0 flex-1 line-clamp-2 font-display text-[16px] leading-snug font-bold text-ink-900">{option.title}</h4>
+          <h3 className="min-w-0 flex-1 line-clamp-2 font-display text-[16px] leading-snug font-bold text-ink-900">
+            <CardTitle onOpen={onOpen}>{option.title}</CardTitle>
+          </h3>
           <PriceLine option={option} trip={trip} total={total} />
         </div>
         {option.location && (
@@ -288,14 +297,17 @@ export function TransportCard({ option, item, trip, onOpen }: { option: TripOpti
   const ref = option.details.PNR || option.details.Confirmation
   const rec = useRecommendation(option.id)
   return (
-    <div onClick={onOpen} className={cn(shell(option, !!rec), 'w-[330px] shrink-0')} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
+    <div onClick={onOpen} className={cn(shell(option, !!rec), 'w-[330px] shrink-0')}>
       <div className="bg-gradient-to-br from-ink-900 to-ink-700 px-4 pt-3.5 pb-4 text-white">
         <div className="flex items-center justify-between gap-2">
           <p className="flex min-w-0 items-center gap-2 text-[13px] font-medium">
             <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-white/15">
               <Icon className="size-3.5" />
             </span>
-            <span className="truncate">{option.provider || option.title}</span>
+            <CardTitle onOpen={onOpen} className="truncate">
+              {option.provider || option.title}
+              {option.provider && <span className="sr-only">: {option.title}</span>}
+            </CardTitle>
             {option.details.Flight && <span className="shrink-0 text-white/60">{option.details.Flight}</span>}
           </p>
         </div>
@@ -354,7 +366,7 @@ export function ActivityCard({ option, item, trip, onOpen }: { option: TripOptio
   const dur = duration(option)
   const rec = useRecommendation(option.id)
   return (
-    <div onClick={onOpen} className={cn(shell(option, !!rec), 'w-[250px] shrink-0')} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
+    <div onClick={onOpen} className={cn(shell(option, !!rec), 'w-[250px] shrink-0')}>
       <Hero option={option} kind="activity" className="h-28">
         <div className="absolute top-3 left-3">
           <StatusBadge option={option} />
@@ -370,7 +382,9 @@ export function ActivityCard({ option, item, trip, onOpen }: { option: TripOptio
         {when && <span className="absolute bottom-3 left-3 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-ink-900 shadow-card">{when}</span>}
       </Hero>
       <div className="p-3.5">
-        <h4 className="line-clamp-2 font-display text-[15.5px] leading-snug font-bold text-ink-900">{option.title}</h4>
+        <h3 className="line-clamp-2 font-display text-[15.5px] leading-snug font-bold text-ink-900">
+          <CardTitle onOpen={onOpen}>{option.title}</CardTitle>
+        </h3>
         <p className="mt-1 flex items-center gap-2 text-xs text-ink-500">
           {dur && (
             <span className="flex items-center gap-1">

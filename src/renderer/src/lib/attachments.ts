@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useRef } from 'react'
 import type { AttachmentInput } from '@shared/types'
 
 export const MAX_ATTACHMENTS = 6
@@ -108,4 +109,33 @@ export async function processFile(file: File): Promise<AttachmentInput> {
   if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) return fromPdf(file)
   if (file.type.startsWith('text/') || TEXT_EXT.test(file.name)) return fromText(file)
   throw new Error(`${file.name}: only images, PDFs and text files are supported`)
+}
+
+/**
+ * Hands out the attachment slots that are still free. It keeps count in refs, so two quick drops
+ * cannot both see room before the first one's files have been read.
+ */
+export function useAttachmentSlots(attached: number) {
+  const slots = useRef(0)
+  const inflight = useRef(0)
+  useEffect(() => {
+    slots.current = attached + inflight.current
+  }, [attached])
+  return useMemo(
+    () => ({
+      /** Claims up to `wanted` slots and returns how many were granted. */
+      claim(wanted: number): number {
+        const take = Math.min(wanted, Math.max(MAX_ATTACHMENTS - slots.current, 0))
+        slots.current += take
+        inflight.current += take
+        return take
+      },
+      /** Call once per claimed file when it has been read; a failed file gives its slot back. */
+      release(ok: boolean): void {
+        inflight.current--
+        if (!ok) slots.current--
+      }
+    }),
+    []
+  )
 }

@@ -32,7 +32,9 @@ export const useToasts = create<ToastState>((set, get) => ({
   push: (title, options = {}) => {
     const id = nextId++
     const toast: Toast = { ...options, id, title, tone: options.tone ?? 'info' }
-    set((s) => ({ toasts: [...s.toasts.slice(-3), toast] }))
+    // A repeat of a toast already on screen replaces it instead of stacking a copy over the content.
+    const same = (t: Toast): boolean => t.title === title && t.text === options.text
+    set((s) => ({ toasts: [...s.toasts.filter((t) => !same(t)).slice(-3), toast] }))
     window.setTimeout(() => get().dismiss(id), options.duration ?? (options.action ? 7000 : 4000))
     return id
   },

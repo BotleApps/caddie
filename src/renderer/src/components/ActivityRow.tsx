@@ -33,8 +33,9 @@ const dayShort = (v: string): string => new Date(`${v.slice(0, 10)}T00:00:00`).t
 
 /** One timed event in a day. Shows one line; expands for route, times, booking, compare and prep. */
 export function ActivityRow({ event, date, trip }: { event: DayEvent; date: string; trip: Trip }): ReactNode {
-  const { options, items } = useTrip()
-  const { editOption } = useUi()
+  const options = useTrip((s) => s.options)
+  const items = useTrip((s) => s.items)
+  const editOption = useUi((s) => s.editOption)
   const [open, setOpen] = useState(false)
   // Times changed to an overlap, waiting for a second click to save.
   const [draft, setDraft] = useState<{ start: string; end: string; clash: TripOption } | null>(null)

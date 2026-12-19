@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { forwardRef, isValidElement, useEffect, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import * as SliderPrimitive from '@radix-ui/react-slider'
@@ -14,7 +14,7 @@ const buttonVariants = cva(
       variant: {
         default: 'bg-ink-900 text-sand-50 hover:bg-ink-800 shadow-card',
         primary: 'bg-ocean-600 text-white hover:bg-ocean-700 shadow-card',
-        accent: 'bg-coral-500 text-white hover:bg-coral-600 shadow-card',
+        accent: 'bg-coral-600 text-white hover:brightness-95 shadow-card',
         outline: 'border border-sand-300 bg-sand-50 text-ink-800 hover:bg-white hover:border-sand-400',
         ghost: 'text-ink-700 hover:bg-sand-200/70',
         subtle: 'bg-sand-200/70 text-ink-800 hover:bg-sand-200',
@@ -177,8 +177,10 @@ export function Slider({
   min = 0,
   max = 10,
   step = 1,
-  className
+  className,
+  label
 }: {
+  label: string
   value: number
   onChange: (v: number) => void
   onCommit?: (v: number) => void
@@ -200,15 +202,47 @@ export function Slider({
       <SliderPrimitive.Track className="relative h-1.5 grow overflow-hidden rounded-full bg-sand-200">
         <SliderPrimitive.Range className="absolute h-full bg-ocean-500" />
       </SliderPrimitive.Track>
-      <SliderPrimitive.Thumb className="block size-4 rounded-full border-2 border-ocean-500 bg-white shadow-card focus:outline-none focus-visible:ring-3 focus-visible:ring-ocean-500/25" />
+      <SliderPrimitive.Thumb aria-label={label} className="block size-4 rounded-full border-2 border-ocean-500 bg-white shadow-card focus:outline-none focus-visible:ring-3 focus-visible:ring-ocean-500/25" />
     </SliderPrimitive.Root>
   )
 }
 
+/** True when a node renders any visible text of its own (icons alone do not count). */
+const hasText = (node: ReactNode): boolean =>
+  typeof node === 'string' || typeof node === 'number'
+    ? String(node).trim() !== ''
+    : Array.isArray(node)
+      ? node.some(hasText)
+      : isValidElement<{ children?: ReactNode }>(node) && hasText(node.props.children)
+
+/**
+ * The keyboard target of a clickable card: the card's title as a real button. The card itself
+ * stays a plain element, so the other buttons inside it are not nested in a button.
+ */
+export function CardTitle({ onOpen, label, className, children }: { onOpen: () => void; label?: string; className?: string; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation()
+        onOpen()
+      }}
+      className={cn('min-w-0 cursor-pointer rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ocean-500', className)}
+    >
+      {children}
+    </button>
+  )
+}
+
 export function Tip({ content, children }: { content: ReactNode; children: ReactNode }) {
+  // Icon-only triggers get the tooltip text as their accessible name; an explicit aria-label on the child still wins.
+  const label = typeof content === 'string' && !hasText(children) ? content : undefined
   return (
     <TooltipPrimitive.Root delayDuration={300}>
-      <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
+      <TooltipPrimitive.Trigger asChild aria-label={label}>
+        {children}
+      </TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content
           sideOffset={6}

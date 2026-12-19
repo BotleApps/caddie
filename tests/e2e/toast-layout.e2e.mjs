@@ -22,7 +22,7 @@ try {
     const rect = await notification.boundingBox()
     const width = page.viewportSize().width
     check(`toast on ${side}: ${editButton}`, side === 'left' ? rect.x < width / 2 : rect.x > width / 2)
-    const assistant = page.locator('aside textarea:visible')
+    const assistant = page.locator('[aria-label="Assistant"] textarea:visible')
     if (await assistant.count()) {
       const chat = await assistant.boundingBox()
       check('toast does not overlap assistant composer', rect.x + rect.width <= chat.x || rect.x >= chat.x + chat.width)

@@ -501,6 +501,13 @@ export function addChoiceMessage(tripId: string, choice: ChoiceRequest): ChatMes
   return msg
 }
 
+/** The latest assistant message, without loading the whole history and its attachment text. */
+export function lastAssistantMessage(tripId: string): { id: string; choice: string | null } | undefined {
+  return db.prepare("SELECT id, choice FROM messages WHERE trip_id = ? AND role = 'assistant' ORDER BY created_at DESC, rowid DESC LIMIT 1").get(tripId) as
+    | { id: string; choice: string | null }
+    | undefined
+}
+
 export function setMessageReplies(id: string, replies: string[]): void {
   db.prepare('UPDATE messages SET replies = ? WHERE id = ?').run(JSON.stringify(replies), id)
 }
@@ -540,6 +547,7 @@ export function getSettings(): Settings {
     llmModel: getSetting('llmModel') ?? '',
     llmMaxTokens: clampTokens(Number(getSetting('llmMaxTokens') ?? 8192)),
     apiKeySet: readApiKey() !== null,
+    apiKeyPersistent: secureStorage(),
     aiConfigured: !!getSetting('llmModel'),
     uiMode: (['ai', 'classic'] as const).find((m) => m === getSetting('uiMode')) ?? 'auto',
     defaultCurrency: getSetting('defaultCurrency') ?? 'INR',
@@ -547,16 +555,38 @@ export function getSettings(): Settings {
   }
 }
 
+/** Without a real OS keychain the key never touches disk; it lives here until the app quits. */
+let sessionKey: string | null = null
+
+/** A real keychain is available. Linux's "basic_text" backend encrypts with a fixed password, so it does not count. */
+function secureStorage(): boolean {
+  if (!safeStorage.isEncryptionAvailable()) return false
+  return process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'
+}
+
 function readApiKey(): string | null {
   const stored = getSetting('llmApiKey')
-  if (!stored) return null
+  if (!stored) return sessionKey
+  let key: string
   try {
-    if (stored.startsWith('enc:')) return safeStorage.decryptString(Buffer.from(stored.slice(4), 'base64'))
-    return stored.replace(/^plain:/, '')
+    key = stored.startsWith('enc:') ? safeStorage.decryptString(Buffer.from(stored.slice(4), 'base64')) : stored.replace(/^plain:/, '')
   } catch {
     // The keychain entry belongs to a different app name; drop the key so the user is asked again.
     putSetting('llmApiKey', null)
-    return null
+    return sessionKey
+  }
+  // Older versions could leave the key readable on disk; encrypt it now, or keep it in memory only.
+  if (!stored.startsWith('enc:') || !secureStorage()) storeApiKey(key)
+  return key
+}
+
+function storeApiKey(key: string): void {
+  if (key && secureStorage()) {
+    putSetting('llmApiKey', 'enc:' + safeStorage.encryptString(key).toString('base64'))
+    sessionKey = null
+  } else {
+    putSetting('llmApiKey', null)
+    sessionKey = key || null
   }
 }
 
@@ -572,12 +602,6 @@ export function setSettings(input: SettingsInput): Settings {
   if (input.llmMaxTokens !== undefined) putSetting('llmMaxTokens', String(clampTokens(input.llmMaxTokens)))
   if (input.defaultCurrency !== undefined) putSetting('defaultCurrency', input.defaultCurrency)
   if (input.homeArea !== undefined) putSetting('homeArea', input.homeArea.trim())
-  if (input.llmApiKey !== undefined) {
-    const key = input.llmApiKey.trim()
-    if (!key) putSetting('llmApiKey', null)
-    else if (safeStorage.isEncryptionAvailable())
-      putSetting('llmApiKey', 'enc:' + safeStorage.encryptString(key).toString('base64'))
-    else putSetting('llmApiKey', 'plain:' + key)
-  }
+  if (input.llmApiKey !== undefined) storeApiKey(input.llmApiKey.trim())
   return getSettings()
 }

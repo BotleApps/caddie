@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useShallow } from 'zustand/react/shallow'
+import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useNavigate } from 'react-router-dom'
 import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Globe, MapPin, Pencil, Plus, Shirt, Sparkles, Tag, Trash2, X } from 'lucide-react'
 import { CURRENCIES, formatMoney, KINDS, optionTotal, PRICE_UNITS, STATUSES } from '@shared/domain'
@@ -145,16 +146,17 @@ function Gallery({ photos, title }: { photos: string[]; title: string }) {
           ))}
         </div>
       )}
-      {viewing != null &&
-        createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`${title} photos`}
+      {/* A nested dialog, so focus moves into the viewer and Tab reaches its buttons. */}
+      <DialogPrimitive.Root open={viewing != null} onOpenChange={(o) => !o && setFull(null)}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Content
+            aria-describedby={undefined}
             onClick={() => setFull(null)}
-            onPointerDown={(e) => e.stopPropagation()}
             className="pointer-events-auto fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-6 animate-fade-in"
           >
+            <DialogPrimitive.Title className="sr-only">{title} photos</DialogPrimitive.Title>
+            {viewing != null && (
+              <>
             <img
               src={shown[viewing]}
               alt={title}
@@ -179,9 +181,11 @@ function Gallery({ photos, title }: { photos: string[]; title: string }) {
                 </p>
               </>
             )}
-          </div>,
-          document.body
-        )}
+              </>
+            )}
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
     </div>
   )
 }
@@ -402,11 +406,15 @@ function DetailView({ option: o, item, trip, more, onToggleMore }: { option: Tri
 
 export function OptionDialog() {
   const { trip, items, options } = useTrip()
-  const { editingOptionId, draft, editOption, newOption, askAssistant } = useUi()
+  // Always mounted, so subscribe only to what it uses rather than every UI-store change.
+  const { editingOptionId, draft, editOption, newOption, askAssistant } = useUi(
+    useShallow((s) => ({ editingOptionId: s.editingOptionId, draft: s.draft, editOption: s.editOption, newOption: s.newOption, askAssistant: s.askAssistant }))
+  )
   const navigate = useNavigate()
   const { ai } = useMode()
   const [more, setMore] = useState(false)
   const [editing, setEditing] = useState(true)
+  const [saving, setSaving] = useState(false)
   const existing = useMemo(() => options.find((o) => o.id === editingOptionId) ?? null, [options, editingOptionId])
   const open = !!existing || !!draft
   const [form, setForm] = useState<Form>(toForm({}))
@@ -462,7 +470,16 @@ export function OptionDialog() {
   }
 
   async function save(): Promise<void> {
-    if (!form.itemId) return
+    if (!form.itemId || saving) return
+    setSaving(true)
+    try {
+      await persist()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function persist(): Promise<void> {
     if (existing) {
       const next = payload()
       for (const key of Object.keys(existing.details)) if (!(key in next.details!)) next.details![key] = ''
@@ -493,7 +510,7 @@ export function OptionDialog() {
   return (
     <Dialog
       open={open}
-      onOpenChange={(o) => !o && close()}
+      onOpenChange={(o) => !o && (!editing || unsaved === 0 || confirm('Discard your unsaved changes?')) && close()}
       title={existing ? (editing ? `Edit · ${existing.title}` : existing.title) : 'Add an option'}
       description={item ? `For ${item.title}` : undefined}
       className="w-[min(780px,94vw)]"
@@ -505,7 +522,7 @@ export function OptionDialog() {
             <Button variant="ghost" onClick={cancelEdit}>
               Cancel
             </Button>
-            <Button variant="primary" onClick={save} disabled={!form.itemId || (!!existing && unsaved === 0)}>
+            <Button variant="primary" onClick={save} disabled={saving || !form.itemId || (!!existing && unsaved === 0)}>
               {existing ? 'Save changes' : 'Add option'}
             </Button>
           </>
@@ -671,7 +688,7 @@ export function OptionDialog() {
                 {key}
                 <span className="text-sm font-semibold text-ink-900 normal-case">{form.scores?.[key] ?? '–'}/10</span>
               </div>
-              <Slider value={form.scores?.[key] ?? 5} onChange={(v) => set('scores', { ...form.scores, [key]: v })} />
+              <Slider label={`${key} score`} value={form.scores?.[key] ?? 5} onChange={(v) => set('scores', { ...form.scores, [key]: v })} />
             </div>
           ))}
         </div>
@@ -701,7 +718,7 @@ export function OptionDialog() {
               <div key={i} className="grid grid-cols-[180px_1fr_auto] gap-2">
                 <Input value={k} placeholder="e.g. Baggage" onChange={(e) => set('details', form.details.map((d, j) => (j === i ? [e.target.value, d[1]] : d)))} />
                 <Input value={v} placeholder="15 kg check-in" onChange={(e) => set('details', form.details.map((d, j) => (j === i ? [d[0], e.target.value] : d)))} />
-                <Button variant="ghost" size="icon" type="button" onClick={() => set('details', form.details.filter((_, j) => j !== i))}>
+                <Button variant="ghost" size="icon" type="button" aria-label="Remove detail" onClick={() => set('details', form.details.filter((_, j) => j !== i))}>
                   <X />
                 </Button>
               </div>

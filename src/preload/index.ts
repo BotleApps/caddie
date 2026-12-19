@@ -46,7 +46,7 @@ const api: Api = {
   settings: {
     get: () => invoke('settings:get'),
     set: (input) => invoke('settings:set', input),
-    listModels: () => invoke('settings:listModels')
+    listModels: (draft) => invoke('settings:listModels', draft)
   },
   browser: {
     getState: () => invoke('browser:getState'),

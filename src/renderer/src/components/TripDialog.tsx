@@ -9,11 +9,11 @@ import { cn } from '@/lib/utils'
 function Stepper({ value, onChange, min = 0 }: { value: number; onChange: (v: number) => void; min?: number }) {
   return (
     <div className="flex h-9 items-center justify-between rounded-lg border border-sand-300 bg-white/80 px-1">
-      <Button type="button" variant="ghost" size="icon-sm" onClick={() => onChange(Math.max(min, value - 1))}>
+      <Button type="button" variant="ghost" size="icon-sm" aria-label="Decrease" onClick={() => onChange(Math.max(min, value - 1))}>
         <Minus />
       </Button>
       <span className="w-6 text-center text-sm font-semibold tabular-nums">{value}</span>
-      <Button type="button" variant="ghost" size="icon-sm" onClick={() => onChange(value + 1)}>
+      <Button type="button" variant="ghost" size="icon-sm" aria-label="Increase" onClick={() => onChange(value + 1)}>
         <Plus />
       </Button>
     </div>

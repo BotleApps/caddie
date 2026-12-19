@@ -15,8 +15,8 @@
   --color-ink-900: #14171c;
   --color-ink-800: #20242b;
   --color-ink-700: #3a3f48;
-  --color-ink-500: #6a707b;
-  --color-ink-400: #979ca6;
+  --color-ink-500: #626872;
+  --color-ink-400: #6c7077;
   --color-ink-300: #c3c6cd;
 
   /* lagoon: actions and "done" */
@@ -24,14 +24,14 @@
   --color-ocean-100: #c6f2e8;
   --color-ocean-200: #8fe3d2;
   --color-ocean-500: #12a58f;
-  --color-ocean-600: #0c8c79;
+  --color-ocean-600: #0b8371;
   --color-ocean-700: #0a6f61;
 
   /* sunrise: AI moments and highlights */
   --color-coral-50: #fff1ec;
   --color-coral-100: #ffd9cb;
   --color-coral-500: #ff6b45;
-  --color-coral-600: #e5502b;
+  --color-coral-600: #c34424;
 
   --color-sky-50: #edf4fb;
   --color-sky-100: #d6e6f6;
@@ -41,7 +41,7 @@
   --color-sun-50: #fff7e0;
   --color-sun-100: #ffe7a3;
   --color-sun-400: #ffb81c;
-  --color-sun-600: #b27a00;
+  --color-sun-600: #8b5f00;
 
   --shadow-card: 0 1px 2px rgba(20, 23, 28, 0.05), 0 0 0 1px rgba(20, 23, 28, 0.03);
   --shadow-lift: 0 18px 40px -16px rgba(20, 23, 28, 0.28), 0 2px 8px rgba(20, 23, 28, 0.06);

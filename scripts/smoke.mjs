@@ -15,7 +15,10 @@ const HOTEL_PAGE = `<!doctype html><html><head><title>Seaside Palms Retreat – 
 <body style="font-family:sans-serif;padding:24px"><h1>Seaside Palms Retreat</h1>
 <p>Rating 9.0/10 from 1,284 reviews · Candolim Beach, North Goa</p>
 <p>Deluxe double room: ₹9,800 per night · Free cancellation until 48h before · Breakfast included · Pool</p>
-<button>Book now</button></body></html>`
+<button>Book now</button>
+<form onsubmit="event.preventDefault(); document.title = 'SUBMITTED'"><input name="checkin" placeholder="Check-in date"><button type="submit">Reserve now</button></form>
+<form><input autocomplete="cc-number" placeholder="Card number"><button type="submit" onclick="document.title = 'PAID'">Continue</button></form>
+</body></html>`
 
 const FIRST_REPLY_DELAY_MS = 1500
 let port = 0
@@ -99,11 +102,17 @@ const server = http.createServer((req, res) => {
         if (!page.includes('Seaside Palms')) say(`Page read failed: ${page.slice(0, 200)}`)
         else {
           call(0, 'browser_click', { text: 'Book now' })
-          call(1, 'add_option', { itemId: stay.id, title: 'Seaside Palms Retreat', url: `http://127.0.0.1:${port}/hotel`, price: 9800, priceUnit: 'per_night', rating: 4.5, reviewCount: 1284, location: 'Candolim Beach, North Goa', pros: ['Free cancellation', 'Pool'], cons: ['Busy beach'], details: { Cancellation: 'Free until 48h before' } })
+          call(1, 'browser_fill', { field: 'Check-in date', value: '2026-12-20', submit: true })
+          call(2, 'browser_fill', { field: 'Card number', value: '4111111111111111' })
+          call(3, 'browser_click', { text: 'Continue' })
+          call(4, 'add_option', { itemId: stay.id, title: 'Seaside Palms Retreat', url: `http://127.0.0.1:${port}/hotel`, price: 9800, priceUnit: 'per_night', rating: 4.5, reviewCount: 1284, location: 'Candolim Beach, North Goa', pros: ['Free cancellation', 'Pool'], cons: ['Busy beach'], details: { Cancellation: 'Free until 48h before' } })
         }
       } else {
-        const blocked = toolResults[1].content.includes('Refused')
-        say(`Found **Seaside Palms Retreat** on the web. Booking click blocked: ${blocked}.`)
+        // Results arrive in call order: open, click, fill (submit), fill (card), click (Continue), add_option.
+        const [, click, submit, card, cont] = toolResults.map((t) => t.content)
+        const blocked = click.includes('Refused')
+        const guards = submit.includes('"submitted":false') && card.includes('Refused') && cont.includes('not clicking')
+        say(`Found **Seaside Palms Retreat** on the web. Booking click blocked: ${blocked}. Form guards held: ${guards}.`)
         replies(0, ['Plan the days'])
       }
     } else if (/bookings/.test(userText)) {
@@ -211,8 +220,8 @@ try {
   await page.fill('textarea', prompt)
   await page.click('text=Start planning')
   // The model takes 1.5s to answer; the user's own message must already be on screen.
-  await page.waitForSelector('aside >> text=4 days in Goa this December', { timeout: 900 })
-  checks.firstMessageInstant = await none('aside >> text=Love it')
+  await page.waitForSelector('[aria-label="Assistant"] >> text=4 days in Goa this December', { timeout: 900 })
+  checks.firstMessageInstant = await none('[aria-label="Assistant"] >> text=Love it')
   await shot('B2a-first-message')
 
   await page.waitForSelector('h1:has-text("Goa beach escape")', { timeout: 20000 })
@@ -252,21 +261,21 @@ try {
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('wayfinder.layout')).chatWidth === 440)
   checks.resizeReset = true
 
-  await page.fill('aside textarea', 'draft that must survive layout changes')
+  await page.fill('[aria-label="Assistant"] textarea', 'draft that must survive layout changes')
   await page.click('[aria-label="Maximize chat"]')
   await page.waitForSelector('[aria-label="Show trip"]')
   checks.chatMaximized = (await none('nav >> text=Trip')) || !(await page.locator('section nav').first().isVisible())
   await shot('B2b-chat-maximized')
   await page.click('[aria-label="Restore chat"]')
   await page.waitForSelector('nav >> text=Trip')
-  checks.draftSurvivesLayout = (await page.inputValue('aside textarea')) === 'draft that must survive layout changes'
-  await page.fill('aside textarea', '')
+  checks.draftSurvivesLayout = (await page.inputValue('[aria-label="Assistant"] textarea')) === 'draft that must survive layout changes'
+  await page.fill('[aria-label="Assistant"] textarea', '')
   await page.click('[aria-label="Maximize trip view"]')
   await page.waitForSelector('[aria-label="Open assistant"]')
-  checks.canvasMaximized = !(await page.locator('aside textarea').isVisible())
+  checks.canvasMaximized = !(await page.locator('[aria-label="Assistant"] textarea').isVisible())
   await shot('B2c-canvas-maximized')
   await page.click('[aria-label="Restore trip view"]')
-  await page.waitForSelector('aside textarea')
+  await page.waitForSelector('[aria-label="Assistant"] textarea')
 
   await page.click('[aria-label="Suggested replies"] >> text=Relaxed beach vibe')
   await page.waitForSelector('[aria-label="Suggested replies"] >> text=Find stays', { timeout: 15000 })
@@ -284,7 +293,7 @@ try {
   await page.locator('[aria-label="Route"] >> text=Heading home').scrollIntoViewIfNeeded()
   await page.waitForTimeout(300)
   await shot('B3c-route-end')
-  await page.locator('h1').first().scrollIntoViewIfNeeded()
+  await page.locator('[aria-label="Trip summary"] h2').first().scrollIntoViewIfNeeded()
 
   await tab('Compare')
   await page.waitForSelector('text=Best match')
@@ -477,20 +486,20 @@ try {
   await page.waitForSelector('[aria-label="Attachments"] >> text=ticket.png')
   checks.attachmentChips = (await page.locator('[aria-label="Attachments"] img').count()) === 2
   await shot('B4c-attachments')
-  await page.fill('aside textarea', 'Add these bookings')
-  await page.press('aside textarea', 'Enter')
+  await page.fill('[aria-label="Assistant"] textarea', 'Add these bookings')
+  await page.press('[aria-label="Assistant"] textarea', 'Enter')
   await page.waitForSelector('text=confirmation XJ29KQ', { timeout: 20000 }).catch(() => undefined)
   await page.waitForSelector('[aria-label="Send"]', { timeout: 20000 })
   checks.attachmentsReachedModel = seen.imageParts === 1 && seen.pdfText
   const booked = await page.evaluate(async (id) => (await window.api.options.list(id)).find((o) => o.title === 'Booked via PDF'), tripId)
   checks.bookingFromDocument = !!booked && booked.status === 'booked' && booked.details.Confirmation === 'XJ29KQ'
-  checks.attachmentBubble = (await page.locator('aside img').count()) >= 2
+  checks.attachmentBubble = (await page.locator('[aria-label="Assistant"] img').count()) >= 2
   await shot('B4d-after-attachments')
 
   // research: the canvas should switch to the browser by itself
-  await page.click('aside >> text=Research real stays on the web and add the best 3').catch(async () => {
-    await page.fill('aside textarea', 'Research real stays on the web and add the best 3')
-    await page.press('aside textarea', 'Enter')
+  await page.click('[aria-label="Assistant"] >> text=Research real stays on the web and add the best 3').catch(async () => {
+    await page.fill('[aria-label="Assistant"] textarea', 'Research real stays on the web and add the best 3')
+    await page.press('[aria-label="Assistant"] textarea', 'Enter')
   })
   await page.waitForURL(url => url.hash.endsWith('/browse'), { timeout: 15000 })
   checks.autoOpenedBrowser = page.url().endsWith('/browse')
@@ -501,6 +510,7 @@ try {
   checks.returnsToOriginAfterResearch = true
   await tab('Browser')
   checks.bookingClickBlocked = await page.isVisible('text=Booking click blocked: true')
+  checks.bookingFormGuards = await page.isVisible('text=Form guards held: true')
   const researched = await page.evaluate(async (id) => (await window.api.options.list(id)).find((o) => o.title === 'Seaside Palms Retreat'), tripId)
   checks.researchedOption = !!researched && researched.url.endsWith('/hotel') && researched.source === 'ai'
   const state = await page.evaluate(() => window.api.browser.getState())
@@ -566,20 +576,20 @@ try {
 
   // The conversation, with attachments, survives a reload.
   await page.reload()
-  await page.waitForSelector('aside textarea')
+  await page.waitForSelector('[aria-label="Assistant"] textarea')
   // Older messages are paginated; load them before asserting the first turn survived.
-  const firstMessage = page.locator('aside').getByText(prompt, { exact: true })
+  const firstMessage = page.locator('[aria-label="Assistant"]').getByText(prompt, { exact: true })
   for (let n = 0; n < 10 && !(await firstMessage.count()); n++) {
     const earlier = page.getByRole('button', { name: 'Load earlier messages', exact: true })
     if (!(await earlier.count())) break
-    const count = await page.locator('aside .prose-chat').count()
+    const count = await page.locator('[aria-label="Assistant"] .prose-chat').count()
     await earlier.click()
     await page.waitForFunction(({ before, prompt }) =>
-      document.querySelectorAll('aside .prose-chat').length > before ||
-      document.querySelector('aside')?.textContent.includes(prompt), { before: count, prompt })
+      document.querySelectorAll('[aria-label="Assistant"] .prose-chat').length > before ||
+      document.querySelector('[aria-label="Assistant"]')?.textContent.includes(prompt), { before: count, prompt })
   }
   checks.conversationStored =
-    (await page.isVisible('aside >> text=4 days in Goa this December')) && (await page.isVisible('aside >> text=Add these bookings')) && (await page.isVisible('aside >> text=booking.pdf'))
+    (await page.isVisible('[aria-label="Assistant"] >> text=4 days in Goa this December')) && (await page.isVisible('[aria-label="Assistant"] >> text=Add these bookings')) && (await page.isVisible('[aria-label="Assistant"] >> text=booking.pdf'))
   await shot('B8b-after-reload')
 
   // switching between the two ways, any time

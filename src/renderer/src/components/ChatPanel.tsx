@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
 import { Link } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { ArrowLeftRight, ArrowUp, Check, ChevronDown, Eraser, FileText, Loader2, Maximize2, Minimize2, Paperclip, Square, X } from 'lucide-react'
 import type { Attachment, AttachmentInput, ChatMessage, Trip } from '@shared/types'
 import { useTrip, useUi } from '@/lib/store'
-import { ACCEPT, MAX_ATTACHMENTS, processFile } from '@/lib/attachments'
+import { ACCEPT, MAX_ATTACHMENTS, processFile, useAttachmentSlots } from '@/lib/attachments'
 import { Button, Tip } from './ui'
 import { ChoiceCard } from './ChoiceCard'
 import { BrandMark } from './BrandMark'
@@ -82,6 +82,7 @@ export function ChatPanel({
   const [model, setModel] = useState('')
   const [attachments, setAttachments] = useState<AttachmentInput[]>([])
   const [reading, setReading] = useState(0)
+  const slots = useAttachmentSlots(attachments.length)
   const [dragging, setDragging] = useState(false)
   const [pending, setPending] = useState<Pending | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -118,6 +119,8 @@ export function ChatPanel({
     void window.api.settings.get().then((s) => setModel(s.llmModel))
     return window.api.chat.onEvent((e) => {
       if (e.tripId !== trip.id) return
+      // A run may be under way from before this panel mounted (e.g. after leaving and reopening the trip).
+      if (e.type === 'delta' || e.type === 'segment') setBusy(true)
       if (e.type === 'delta') setStreaming((s) => s + e.delta)
       else {
         void reload().then(() => setStreaming(''))
@@ -225,21 +228,24 @@ export function ChatPanel({
     async (files: File[]) => {
       if (!files.length) return
       setError(null)
-      const room = MAX_ATTACHMENTS - attachments.length
-      if (files.length > room) setError(`You can attach up to ${MAX_ATTACHMENTS} files at a time.`)
-      setReading((n) => n + Math.min(files.length, Math.max(room, 0)))
-      for (const file of files.slice(0, Math.max(room, 0))) {
+      const take = files.slice(0, slots.claim(files.length))
+      if (take.length < files.length) setError(`You can attach up to ${MAX_ATTACHMENTS} files at a time.`)
+      setReading((n) => n + take.length)
+      for (const file of take) {
+        let ok = false
         try {
           const processed = await processFile(file)
           setAttachments((a) => [...a, processed])
+          ok = true
         } catch (err) {
           setError(err instanceof Error ? err.message : String(err))
         } finally {
+          slots.release(ok)
           setReading((n) => n - 1)
         }
       }
     },
-    [attachments.length]
+    [slots]
   )
 
   const onDrop = (e: DragEvent): void => {
@@ -266,7 +272,8 @@ export function ChatPanel({
   const canSend = (!!input.trim() || attachments.length > 0) && reading === 0
 
   return (
-    <aside
+    <section
+      aria-label="Assistant"
       className={cn('relative flex h-full w-full flex-col', !main && 'bg-sand-50')}
       onDragOver={(e) => {
         if ([...e.dataTransfer.types].includes('Files')) {
@@ -476,11 +483,12 @@ export function ChatPanel({
                 </button>
               </Tip>
               <textarea
+                aria-label="Message the assistant"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onPaste={onPaste}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault()
                     if (canSend) void send(input, attachments)
                   }
@@ -522,7 +530,7 @@ export function ChatPanel({
           </div>
         </div>
       )}
-    </aside>
+    </section>
   )
 }
 
@@ -559,7 +567,8 @@ function AttachmentThumbs({ attachments }: { attachments: Attachment[] }) {
   )
 }
 
-function Message({ message, first }: { message: ChatMessage; first: boolean }) {
+// Memoized so a streamed token does not re-parse the markdown of every earlier message.
+const Message = memo(function Message({ message, first }: { message: ChatMessage; first: boolean }) {
   if (message.role === 'user') {
     return (
       <div className="flex animate-fade-in justify-end">
@@ -578,9 +587,9 @@ function Message({ message, first }: { message: ChatMessage; first: boolean }) {
       </div>
     </div>
   )
-}
+})
 
-function Activity({ items, live }: { items: ChatMessage[]; live: boolean }) {
+const Activity = memo(function Activity({ items, live }: { items: ChatMessage[]; live: boolean }) {
   const [open, setOpen] = useState(false)
   const last = items[items.length - 1]
   const summary = live || items.length === 1 ? last.content : `Updated your plan · ${items.length} steps`
@@ -607,4 +616,4 @@ function Activity({ items, live }: { items: ChatMessage[]; live: boolean }) {
       )}
     </div>
   )
-}
+})

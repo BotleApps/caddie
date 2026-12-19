@@ -67,6 +67,31 @@ const rangeProp = { type: 'object', properties: { min: { type: 'number' }, max: 
 
 const KIND_LABEL: Record<ItemKind, string> = { transport: 'Travel', stay: 'Stay', activity: 'Activities' }
 
+const UPDATE_TRIP_PROPS = {
+  name: { type: 'string' },
+  destinations: { type: 'array', items: { type: 'string' } },
+  origin: { type: 'string', description: 'Where the travellers travel from (home city or airport), as the user said it' },
+  startDate: { type: 'string', description: 'YYYY-MM-DD' },
+  endDate: { type: 'string', description: 'YYYY-MM-DD' },
+  adults: { type: 'number' },
+  children: { type: 'number', description: 'Roughly 2–12 years; may have child fares.' },
+  infants: { type: 'number', description: 'Under ~2; usually lap/free, no own seat or bed.' },
+  seniors: { type: 'number', description: 'Roughly 60+; may get senior discounts and need a gentler pace / accessibility.' },
+  tripType: { type: 'string' },
+  budget: { type: 'number' },
+  currency: { type: 'string' },
+  preferences: { type: 'string' },
+  transfers: {
+    type: 'boolean',
+    description: 'Whether the user wants point-to-point transfers planned for this trip. Ask first when unknown.'
+  },
+  weights: {
+    type: 'object',
+    description: '0–5 importance per criterion',
+    properties: Object.fromEntries(CRITERIA.map((c) => [c.key, { type: 'number' }]))
+  }
+}
+
 const PLAN_TOOLS: ToolSpec[] = [
   fn(
     'set_budget_plan',
@@ -74,30 +99,7 @@ const PLAN_TOOLS: ToolSpec[] = [
     { transport: rangeProp, stay: rangeProp, activity: rangeProp },
     ['transport', 'stay', 'activity']
   ),
-  fn('update_trip', 'Update the trip basics (dates, travellers, destinations, budget, preferences, scoring weights).', {
-    name: { type: 'string' },
-    destinations: { type: 'array', items: { type: 'string' } },
-    origin: { type: 'string', description: 'Where the travellers travel from (home city or airport), as the user said it' },
-    startDate: { type: 'string', description: 'YYYY-MM-DD' },
-    endDate: { type: 'string', description: 'YYYY-MM-DD' },
-    adults: { type: 'number' },
-    children: { type: 'number', description: 'Roughly 2–12 years; may have child fares.' },
-    infants: { type: 'number', description: 'Under ~2; usually lap/free, no own seat or bed.' },
-    seniors: { type: 'number', description: 'Roughly 60+; may get senior discounts and need a gentler pace / accessibility.' },
-    tripType: { type: 'string' },
-    budget: { type: 'number' },
-    currency: { type: 'string' },
-    preferences: { type: 'string' },
-    transfers: {
-      type: 'boolean',
-      description: 'Whether the user wants point-to-point transfers planned for this trip. Ask first when unknown.'
-    },
-    weights: {
-      type: 'object',
-      description: '0–5 importance per criterion',
-      properties: Object.fromEntries(CRITERIA.map((c) => [c.key, { type: 'number' }]))
-    }
-  }),
+  fn('update_trip', 'Update the trip basics (dates, travellers, destinations, budget, preferences, scoring weights).', UPDATE_TRIP_PROPS),
   fn(
     'add_item',
     'Add something the trip needs: a stay at a stop, a transport leg (arrival, transfer between stops, departure) or an activity.',
@@ -554,7 +556,8 @@ Research (live web):
 }
 
 function asOptionInput(args: Record<string, unknown>): Partial<OptionInput> {
-  const { optionId: _ignored, ...rest } = args
+  // Ownership and bookkeeping fields are never the model's to set; a stray itemId could move an option into another trip.
+  const { optionId: _o, itemId: _i, tripId: _t, id: _id, source: _s, edited: _e, createdAt: _c, updatedAt: _u, ...rest } = args
   if ('recommendRank' in rest) {
     const r = Number(rest.recommendRank)
     rest.recommendRank = Number.isFinite(r) && r >= 1 ? Math.round(r) : null
@@ -580,7 +583,10 @@ const host = (url: string): string => {
 async function runTool(tripId: string, name: string, args: Record<string, unknown>): Promise<{ result: unknown; note: string }> {
   switch (name) {
     case 'update_trip': {
-      const trip = repo.updateTrip(tripId, args as TripInput)
+      // Only the fields the tool declares; anything else (stops, checklists...) has its own tool.
+      const allowed = Object.keys(UPDATE_TRIP_PROPS)
+      const patch = Object.fromEntries(Object.entries(args).filter(([k]) => allowed.includes(k))) as TripInput
+      const trip = repo.updateTrip(tripId, patch)
       return { result: { ok: true }, note: `Updated trip details for **${trip.name}**` }
     }
     case 'set_home_area': {
@@ -726,7 +732,7 @@ async function runTool(tripId: string, name: string, args: Record<string, unknow
       return { result: await browser.scroll(args.direction === 'up' ? 'up' : 'down'), note: 'Scrolled' }
     case 'suggest_replies': {
       const replies = (Array.isArray(args.replies) ? args.replies : []).map((r) => String(r).trim()).filter(Boolean).slice(0, 5)
-      const last = repo.listMessages(tripId).findLast((m) => m.role === 'assistant')
+      const last = repo.lastAssistantMessage(tripId)
       if (last && !last.choice && replies.length) repo.setMessageReplies(last.id, replies)
       return { result: { ok: true }, note: '' }
     }
@@ -882,8 +888,11 @@ export async function runAssistant(tripId: string, text: string, attachments: At
   } catch (err) {
     if (!controller.signal.aborted) emit({ tripId, type: 'error', message: err instanceof Error ? err.message : String(err) })
   } finally {
-    browser.setAgentActive(false)
-    if (running.get(tripId) === controller) running.delete(tripId)
-    emit({ tripId, type: 'done' })
+    // A run replaced by a newer one must not signal "done" while the newer one is still working.
+    if (running.get(tripId) === controller) {
+      running.delete(tripId)
+      browser.setAgentActive(false)
+      emit({ tripId, type: 'done' })
+    }
   }
 }

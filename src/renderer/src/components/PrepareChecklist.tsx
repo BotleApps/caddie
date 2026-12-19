@@ -42,6 +42,8 @@ export function PrepareChecklist() {
   const pct = list.length ? Math.round((done / list.length) * 100) : 0
   const write = async (next: PrepareItem[]): Promise<void> => {
     setSaving(true)
+    // Show it at once, so a quick second tick builds on this one instead of the list from before the save.
+    useTrip.setState((s) => (s.trip ? { trip: { ...s.trip, prepareChecklist: next } } : {}))
     try {
       await window.api.trips.update(trip.id, { prepareChecklist: next })
     } finally {
