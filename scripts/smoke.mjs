@@ -134,7 +134,7 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r))
 port = server.address().port
 
-const env = { ...process.env, WAYFINDER_USER_DATA: mkdtempSync(join(tmpdir(), 'wayfinder-')), WAYFINDER_PDF_OUT: shots }
+const env = { ...process.env, WAYFINDER_USER_DATA: mkdtempSync(join(tmpdir(), 'wayfinder-')), WAYFINDER_PDF_OUT: shots, WAYFINDER_SKIP_ONBOARDING: '1' }
 delete env.ELECTRON_RUN_AS_NODE
 const app = await electron.launch({
   args: ['.'],

@@ -25,7 +25,7 @@ function ModeSwitch() {
       <Tip content={ai ? 'Chat-first planning' : 'Set up an AI model to plan by chat'}>
         <button
           className={cn(btn, mode === 'ai' ? 'bg-white text-ink-900 shadow-card' : 'text-ink-500 hover:text-ink-800')}
-          onClick={() => (ai ? void update({ uiMode: 'ai' }) : navigate('/settings'))}
+          onClick={() => (ai ? void update({ uiMode: 'ai' }) : navigate('/settings?section=ai'))}
         >
           <Sparkles /> AI
         </button>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, AlertCircle, Check, CheckCircle2, ChevronRight, Edit2, ExternalLink, KeyRound, Loader2, PlugZap, XCircle } from 'lucide-react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, AlertCircle, Check, CheckCircle2, ChevronRight, Edit2, ExternalLink, KeyRound, Loader2, Lock, PlugZap, Sparkles, XCircle } from 'lucide-react'
 import { CURRENCIES } from '@shared/domain'
 import type { LlmProvider, ModelInfo, Settings, UiMode } from '@shared/types'
 import { TopBar } from '@/components/TopBar'
@@ -17,8 +17,10 @@ type Section = 'menu' | 'ai' | 'interface' | 'defaults'
 
 export default function SettingsPage() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const initialSection = (['ai', 'interface', 'defaults'] as const).find((s) => s === searchParams.get('section')) ?? 'menu'
   const [settings, setSettings] = useState<Settings | null>(null)
-  const [section, setSection] = useState<Section>('menu')
+  const [section, setSection] = useState<Section>(initialSection)
 
   // AI Connection state
   const [providerId, setProviderId] = useState<string>('google')
@@ -208,6 +210,7 @@ export default function SettingsPage() {
       const confirmed = window.confirm('You have unsaved default settings changes. Are you sure you want to leave without saving?')
       if (!confirmed) return
     }
+    if (searchParams.has('section')) setSearchParams({}, { replace: true })
     setSection(newSection)
   }
 
@@ -284,12 +287,44 @@ export default function SettingsPage() {
                   </div>
                   <ChevronRight className="size-5 shrink-0 text-ink-400" />
                 </button>
+
+                {/* Welcome guide & setup */}
+                <button
+                  onClick={() => navigate('/onboarding')}
+                  className={cn(
+                    'w-full flex items-center justify-between gap-4 rounded-xl border px-4 py-3 text-left transition hover:border-sand-400',
+                    'border-sand-200 bg-white/70'
+                  )}
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-coral-50 text-coral-600">
+                      <Sparkles className="size-4" />
+                    </span>
+                    <div>
+                      <div className="font-medium text-ink-900">Welcome guide & setup</div>
+                      <div className="mt-0.5 text-sm text-ink-500">Replay the onboarding tour and guided AI setup</div>
+                    </div>
+                  </div>
+                  <ChevronRight className="size-5 shrink-0 text-ink-400" />
+                </button>
               </div>
             </>
           ) : section === 'ai' ? (
             <>
               <div className="mb-6 flex items-center justify-between">
-                <Button variant="ghost" size="sm" onClick={() => handleSectionChange('menu')}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    if (searchParams.has('section')) {
+                      if (!hasUnsavedAIChanges || window.confirm('You have unsaved AI settings changes. Are you sure you want to leave without saving?')) {
+                        navigate(-1)
+                      }
+                      return
+                    }
+                    handleSectionChange('menu')
+                  }}
+                >
                   <ArrowLeft /> Back
                 </Button>
               </div>
@@ -557,6 +592,15 @@ export default function SettingsPage() {
                             />
                           </Field>
                           <p className="mt-2 text-xs text-ocean-700">The longest reply the model may write. Lower it to cap cost; raise it if replies get cut off.</p>
+                        </div>
+                      )}
+
+                      {apiKey.trim().length > 0 && settings?.apiKeyPersistent && (
+                        <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-sky-100 bg-sky-50/90 px-3.5 py-2.5 text-xs leading-relaxed text-ink-600">
+                          <Lock className="mt-0.5 size-4 shrink-0 text-sky-600" />
+                          <span>
+                            Saving stores your API key encrypted inside <strong>Caddie Safe Storage</strong> in your OS Keychain. If macOS prompts for Keychain access, click <strong>Allow</strong> or <strong>Always Allow</strong>.
+                          </span>
                         </div>
                       )}
 

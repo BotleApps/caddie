@@ -16,7 +16,7 @@ const output = join(root, 'launch/media-studio/public/capture')
 mkdirSync(output, { recursive: true })
 const data = mkdtempSync(join(tmpdir(), 'caddie-launch-'))
 const electron = createRequire(import.meta.url)('electron')
-const env = { ...process.env, WAYFINDER_USER_DATA: data }
+const env = { ...process.env, WAYFINDER_USER_DATA: data, WAYFINDER_SKIP_ONBOARDING: '1' }
 delete env.ELECTRON_RUN_AS_NODE
 const markers = []
 let startedAt = 0, step = 0, finishing = 0, child, browser, page

@@ -52,11 +52,17 @@ export async function startMockLlm(handler) {
 }
 
 /** Launch the built app with an isolated data dir. Returns { app, page, userData }. */
-export async function launchApp() {
+export async function launchApp(options = {}) {
   const userData = mkdtempSync(join(tmpdir(), 'caddie-e2e-'))
   // The dev shell may set ELECTRON_RUN_AS_NODE=1, which makes Electron start as a plain
   // Node process and never open a window. Strip it so Playwright can launch the GUI.
-  const env = { ...process.env, WAYFINDER_USER_DATA: userData, WAYFINDER_PDF_OUT: userData }
+  const env = {
+    ...process.env,
+    WAYFINDER_USER_DATA: userData,
+    WAYFINDER_PDF_OUT: userData,
+    ...(options.onboarding ? {} : { WAYFINDER_SKIP_ONBOARDING: '1' })
+  }
+  if (options.onboarding) delete env.WAYFINDER_SKIP_ONBOARDING
   delete env.ELECTRON_RUN_AS_NODE
   const app = await electron.launch({ args: ['.'], env })
   const page = await app.firstWindow()

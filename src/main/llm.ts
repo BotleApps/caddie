@@ -1,4 +1,5 @@
 import { getApiKey, getSettings } from './db'
+import { enhanceModelsWithCompatibility } from './compatibility'
 import type { ModelInfo, SettingsInput } from '../shared/types'
 
 export interface ToolCall {
@@ -58,30 +59,37 @@ async function ensureOk(res: Response, what: string): Promise<void> {
 }
 
 export async function listModels(draft?: Pick<SettingsInput, 'llmProvider' | 'llmBaseUrl' | 'llmApiKey'>): Promise<ModelInfo[]> {
-  const saved = config()
+  const saved = getSettings()
   const base = (draft?.llmBaseUrl ?? saved.llmBaseUrl).trim().replace(/\/+$/, '')
-  // The saved key is only sent to the endpoint it was saved for, never to a newly typed host.
+  // The saved key is only decrypted and sent to the endpoint it was saved for, never to a newly typed host or when testing a pasted key.
   const sameEndpoint = base === saved.llmBaseUrl && (draft?.llmProvider ?? saved.llmProvider) === saved.llmProvider
-  const c = { llmProvider: draft?.llmProvider ?? saved.llmProvider, llmBaseUrl: base, key: draft?.llmApiKey?.trim() || (sameEndpoint ? saved.key : '') }
+  const draftKey = draft?.llmApiKey?.trim()
+  const c = {
+    llmProvider: draft?.llmProvider ?? saved.llmProvider,
+    llmBaseUrl: base,
+    key: draftKey || (sameEndpoint && saved.apiKeySet ? getApiKey() : '')
+  }
   const signal = AbortSignal.timeout(10_000)
   if (c.llmProvider === 'anthropic') {
     const res = await fetch(`${anthropicRoot(c.llmBaseUrl)}/v1/models?limit=1000`, { headers: anthropicHeaders(c.key), signal })
     await ensureOk(res, 'Listing models')
     const body = (await res.json()) as { data?: { id: string; display_name?: string }[] }
-    return (body.data ?? []).map((m) => ({ id: m.id, name: m.display_name || m.id }))
+    const models = (body.data ?? []).map((m) => ({ id: m.id, name: m.display_name || m.id }))
+    return enhanceModelsWithCompatibility(models, c.llmProvider)
   }
   const res = await fetch(`${c.llmBaseUrl}/models`, { headers: openaiHeaders(c.key), signal })
   await ensureOk(res, 'Listing models')
   const body = (await res.json()) as { 
     data?: Array<{ id: string; pricing?: { prompt?: number; completion?: number } }> 
   }
-  return (body.data ?? [])
+  const models = (body.data ?? [])
     .map((m) => ({
       id: m.id,
       name: m.id,
       ...(m.pricing ? { costInput: m.pricing.prompt, costOutput: m.pricing.completion } : {})
     }))
     .sort((a, b) => a.id.localeCompare(b.id))
+  return enhanceModelsWithCompatibility(models, c.llmProvider)
 }
 
 /** Streams one completion, returning the final text and any tool calls requested. */
