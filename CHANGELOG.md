@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.0
+
+A first-run and onboarding release. Your trips, options and settings carry over unchanged.
+
+### Onboarding
+
+- **Splash screen.** Caddie shows a short branded splash inside the window on launch, then moves on to your trips or to setup.
+- **Guided setup in three steps.** Welcome, travel basics (default currency and home area), then planning mode: connect an AI provider, or start in Classic mode with no AI.
+- **Replay anytime.** Open **Settings → Welcome guide & setup** to see the tour again.
+- Existing profiles with trips or a configured model skip the setup automatically.
+
+### Keychain
+
+- **No Keychain prompt on launch.** Caddie touches the macOS Keychain only when you save an API key or when the assistant uses a saved key. Testing a connection uses the key in memory.
+
+### Settings
+
+- The AI Connection screen shows when a key will be stored in the Keychain.
+- Choosing **AI** without a configured model opens the AI Connection section directly.
+
 ## 0.3.0
 
 A security, speed and accessibility release. Your trips, options and conversations carry over unchanged.
