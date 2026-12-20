@@ -93,7 +93,7 @@ export default function HomePage() {
                 <p className="font-semibold">Plan by chat instead</p>
                 <p className="text-sm text-ink-500">Connect an AI model and just describe your trip. It fills in the details, asks only what's missing, and researches real options.</p>
               </div>
-              <Button variant="primary" onClick={() => navigate('/settings')}>
+              <Button variant="primary" onClick={() => navigate('/settings?section=ai')}>
                 Set up AI <ArrowRight />
               </Button>
             </Card>
@@ -182,6 +182,7 @@ function AiHome({ trips, remove, onManual }: { trips: Trip[] | null; remove: (t:
   const slots = useAttachmentSlots(attachments.length)
   const [attachError, setAttachError] = useState<string | null>(null)
   const [models, setModels] = useState<ModelInfo[]>([])
+  const [modelsLoaded, setModelsLoaded] = useState(false)
   const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -189,8 +190,19 @@ function AiHome({ trips, remove, onManual }: { trips: Trip[] | null; remove: (t:
 
   useEffect(() => input.current?.focus(), [])
   useEffect(() => {
+    // Avoid touching OS Keychain just to render the home screen when a cloud API key is saved;
+    // load model list lazily when the user opens the model selector (or immediately for keyless local endpoints).
+    if (settings && !settings.apiKeySet) {
+      setModelsLoaded(true)
+      void window.api.settings.listModels().then(setModels).catch(() => setModels([]))
+    }
+  }, [settings])
+
+  function ensureModelsLoaded(): void {
+    if (modelsLoaded) return
+    setModelsLoaded(true)
     void window.api.settings.listModels().then(setModels).catch(() => setModels([]))
-  }, [])
+  }
 
   async function addFiles(files: File[]): Promise<void> {
     const picked = files.slice(0, slots.claim(files.length))
@@ -342,6 +354,8 @@ function AiHome({ trips, remove, onManual }: { trips: Trip[] | null; remove: (t:
                     <select
                       aria-label="Model"
                       value={settings?.llmModel ?? ''}
+                      onFocus={ensureModelsLoaded}
+                      onMouseDown={ensureModelsLoaded}
                       onChange={(e) => void useSettings.getState().update({ llmModel: e.target.value })}
                       className="min-w-0 max-w-[260px] truncate rounded-full bg-transparent px-2.5 py-1.5 font-mono text-xs text-ink-600 transition hover:bg-sand-100 focus:outline-none"
                     >

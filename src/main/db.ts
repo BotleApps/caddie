@@ -540,53 +540,99 @@ function putSetting(key: string, value: string | null): void {
 
 const clampTokens = (n: number): number => (Number.isFinite(n) && n > 0 ? Math.min(64000, Math.max(256, Math.round(n))) : 8192)
 
+function hasAnyTrips(): boolean {
+  const row = db.prepare('SELECT 1 FROM trips LIMIT 1').get()
+  return !!row
+}
+
+function isOnboardingComplete(): boolean {
+  if (process.env['WAYFINDER_SKIP_ONBOARDING'] === '1') return true
+  const raw = getSetting('onboardingComplete')
+  if (raw === 'true') return true
+  if (raw === 'false') return false
+  // Existing profiles that already have trips or a configured model skip first-run onboarding automatically.
+  if (getSetting('llmModel') || hasAnyTrips()) {
+    putSetting('onboardingComplete', 'true')
+    return true
+  }
+  return false
+}
+
 export function getSettings(): Settings {
+  const skipOnboarding = process.env['WAYFINDER_SKIP_ONBOARDING'] === '1'
   return {
     llmProvider: getSetting('llmProvider') === 'anthropic' ? 'anthropic' : 'openai',
     llmBaseUrl: getSetting('llmBaseUrl') ?? 'http://localhost:11434/v1',
     llmModel: getSetting('llmModel') ?? '',
     llmMaxTokens: clampTokens(Number(getSetting('llmMaxTokens') ?? 8192)),
-    apiKeySet: readApiKey() !== null,
-    apiKeyPersistent: secureStorage(),
+    apiKeySet: hasStoredApiKey(),
+    apiKeyPersistent: canPersistApiKey(),
     aiConfigured: !!getSetting('llmModel'),
     uiMode: (['ai', 'classic'] as const).find((m) => m === getSetting('uiMode')) ?? 'auto',
     defaultCurrency: getSetting('defaultCurrency') ?? 'INR',
-    homeArea: getSetting('homeArea') ?? ''
+    homeArea: getSetting('homeArea') ?? '',
+    onboardingComplete: isOnboardingComplete(),
+    ...(skipOnboarding ? { skipSplash: true } : {})
   }
 }
 
-/** Without a real OS keychain the key never touches disk; it lives here until the app quits. */
+/** Without a real OS keychain the key never touches disk; it lives here until the app quits.
+ * Also caches a decrypted/saved key for the current process so macOS Keychain is not queried repeatedly. */
 let sessionKey: string | null = null
+let cachedSecureStorage: boolean | null = null
 
-/** A real keychain is available. Linux's "basic_text" backend encrypts with a fixed password, so it does not count. */
+function hasStoredApiKey(): boolean {
+  return sessionKey !== null || Boolean(getSetting('llmApiKey'))
+}
+
+/** Reports whether keys can persist across restarts without touching macOS Keychain during startup. */
+function canPersistApiKey(): boolean {
+  if (cachedSecureStorage !== null) return cachedSecureStorage
+  if (process.platform === 'darwin' || process.platform === 'win32') return true
+  return safeStorage.getSelectedStorageBackend() !== 'basic_text'
+}
+
+/** Checks OS keychain encryption only when actually storing or decrypting a key. */
 function secureStorage(): boolean {
-  if (!safeStorage.isEncryptionAvailable()) return false
-  return process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'
+  if (cachedSecureStorage !== null) return cachedSecureStorage
+  if (!safeStorage.isEncryptionAvailable()) {
+    cachedSecureStorage = false
+    return false
+  }
+  cachedSecureStorage = process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'
+  return cachedSecureStorage
 }
 
 function readApiKey(): string | null {
+  if (sessionKey !== null) return sessionKey
   const stored = getSetting('llmApiKey')
-  if (!stored) return sessionKey
+  if (!stored) return null
   let key: string
   try {
     key = stored.startsWith('enc:') ? safeStorage.decryptString(Buffer.from(stored.slice(4), 'base64')) : stored.replace(/^plain:/, '')
   } catch {
     // The keychain entry belongs to a different app name; drop the key so the user is asked again.
     putSetting('llmApiKey', null)
-    return sessionKey
+    return null
   }
   // Older versions could leave the key readable on disk; encrypt it now, or keep it in memory only.
   if (!stored.startsWith('enc:') || !secureStorage()) storeApiKey(key)
+  else sessionKey = key
   return key
 }
 
 function storeApiKey(key: string): void {
-  if (key && secureStorage()) {
-    putSetting('llmApiKey', 'enc:' + safeStorage.encryptString(key).toString('base64'))
+  if (!key) {
+    putSetting('llmApiKey', null)
     sessionKey = null
+    return
+  }
+  if (secureStorage()) {
+    putSetting('llmApiKey', 'enc:' + safeStorage.encryptString(key).toString('base64'))
+    sessionKey = key
   } else {
     putSetting('llmApiKey', null)
-    sessionKey = key || null
+    sessionKey = key
   }
 }
 
@@ -602,6 +648,7 @@ export function setSettings(input: SettingsInput): Settings {
   if (input.llmMaxTokens !== undefined) putSetting('llmMaxTokens', String(clampTokens(input.llmMaxTokens)))
   if (input.defaultCurrency !== undefined) putSetting('defaultCurrency', input.defaultCurrency)
   if (input.homeArea !== undefined) putSetting('homeArea', input.homeArea.trim())
+  if (input.onboardingComplete !== undefined) putSetting('onboardingComplete', input.onboardingComplete ? 'true' : 'false')
   if (input.llmApiKey !== undefined) storeApiKey(input.llmApiKey.trim())
   return getSettings()
 }

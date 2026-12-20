@@ -289,6 +289,10 @@ export interface Settings {
   defaultCurrency: string
   /** Home address or area, reused as the start of home transfers on every trip. Empty when unknown. */
   homeArea: string
+  /** True once first-run onboarding has been completed or skipped (or migrated from an existing profile). */
+  onboardingComplete: boolean
+  /** Set in automated test harnesses to bypass the launch splash delay. */
+  skipSplash?: boolean
 }
 
 export interface SettingsInput {
@@ -301,6 +305,7 @@ export interface SettingsInput {
   llmApiKey?: string
   defaultCurrency?: string
   homeArea?: string
+  onboardingComplete?: boolean
 }
 
 export type ChatEvent =

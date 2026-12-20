@@ -2,6 +2,7 @@ import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import * as TooltipPrimitive from '@radix-ui/react-tooltip'
 import HomePage from '@/pages/HomePage'
+import OnboardingPage from '@/pages/OnboardingPage'
 import SettingsPage from '@/pages/SettingsPage'
 import TripLayout, { TripIndex } from '@/pages/TripLayout'
 import BoardPage from '@/pages/BoardPage'
@@ -15,6 +16,7 @@ import SummaryPage from '@/pages/SummaryPage'
 import OffersPage from '@/pages/OffersPage'
 import { useSettings } from '@/lib/settings'
 import { AskCue } from '@/components/AskCue'
+import { SplashScreen } from '@/components/SplashScreen'
 import { Toaster } from '@/components/Toaster'
 
 /** Keeps a render error in one screen from blanking the whole window. */
@@ -46,6 +48,13 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
 // The map libraries are large and only this tab needs them.
 const MapPage = lazy(() => import('@/pages/MapPage'))
 
+function RootEntry() {
+  const settings = useSettings((s) => s.settings)
+  if (!settings) return <div className="h-full" />
+  if (!settings.onboardingComplete) return <OnboardingPage />
+  return <HomePage />
+}
+
 export default function App() {
   const load = useSettings((s) => s.load)
   useEffect(() => void load(), [load])
@@ -55,7 +64,8 @@ export default function App() {
       <HashRouter>
         <ErrorBoundary>
         <Routes>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={<RootEntry />} />
+          <Route path="/onboarding" element={<OnboardingPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/trip/:tripId" element={<TripLayout />}>
             <Route index element={<TripIndex />} />
@@ -74,6 +84,7 @@ export default function App() {
         </Routes>
         </ErrorBoundary>
       </HashRouter>
+      <SplashScreen />
       <AskCue />
       <Toaster />
     </TooltipPrimitive.Provider>

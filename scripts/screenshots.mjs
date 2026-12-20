@@ -21,7 +21,7 @@ if (video) execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' })
 const data = mkdtempSync(join(tmpdir(), 'caddie-readme-'))
 const staging = join(data, 'screenshots')
 mkdirSync(staging)
-const env = { ...process.env, WAYFINDER_USER_DATA: data }
+const env = { ...process.env, WAYFINDER_USER_DATA: data, WAYFINDER_SKIP_ONBOARDING: '1' }
 delete env.ELECTRON_RUN_AS_NODE
 
 const reply = `Your **Goa family plan** is together: four nights, two bases and plenty of breathing room.
