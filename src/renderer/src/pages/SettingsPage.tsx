@@ -76,12 +76,28 @@ export default function SettingsPage() {
       e.returnValue = ''
     }
 
+    // In-app links (the logo, the trip breadcrumb) change the hash, which beforeunload never sees.
+    const handleLink = (e: MouseEvent) => {
+      const link = (e.target as Element | null)?.closest?.('a[href^="#/"]')
+      if (link && !window.confirm('You have unsaved settings. Leave without saving?')) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+
     window.addEventListener('beforeunload', handleBeforeUnload)
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+    document.addEventListener('click', handleLink, true)
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload)
+      document.removeEventListener('click', handleLink, true)
+    }
   }, [hasUnsavedAIChanges, hasUnsavedInterfaceChanges, hasUnsavedDefaultsChanges])
 
   const notify = (msg: string): void => {
     toast.success(msg)
+  }
+  const fail = (msg: string): void => {
+    toast.error(msg)
   }
 
   const resetModels = (): void => {
@@ -101,24 +117,12 @@ export default function SettingsPage() {
   async function connect(): Promise<void> {
     setConn({ state: 'loading' })
     try {
-      const endpointChanged =
-        !settings || settings.llmProvider !== provider || settings.llmBaseUrl !== baseUrl.trim().replace(/\/+$/, '')
-      const saved = await useSettings.getState().update({
-        llmProvider: provider,
-        llmBaseUrl: baseUrl,
-        ...(endpointChanged ? { llmModel: '' } : {}),
-        ...(apiKey ? { llmApiKey: apiKey } : {})
-      })
-      setSettings(saved)
-      setApiKey('')
-      const list = await window.api.settings.listModels()
+      // Try the endpoint without saving it; nothing changes on disk until Save.
+      const list = await window.api.settings.listModels({ llmProvider: provider, llmBaseUrl: baseUrl, ...(apiKey ? { llmApiKey: apiKey } : {}) })
       setModels(list)
       setConn({ state: 'ok', message: `Connected · ${list.length} model${list.length === 1 ? '' : 's'} available` })
-      if (list.length && !list.some((m) => m.id === saved.llmModel)) {
-        setSelectedModel(list[0].id)
-      } else {
-        setSelectedModel(saved.llmModel)
-      }
+      const current = settings?.llmModel ?? ''
+      setSelectedModel(list.length && !list.some((m) => m.id === current) ? list[0].id : current)
       setHasUnsavedAIChanges(true)
     } catch (err) {
       setConn({ state: 'error', message: cleanError(err) })
@@ -138,20 +142,27 @@ export default function SettingsPage() {
   async function saveAISettings(): Promise<void> {
     const n = Math.round(Number(maxTokens))
     if (!Number.isFinite(n) || n <= 0) {
-      notify('Invalid token count')
+      fail('Invalid token count')
       return
     }
     if (!selectedModel) {
-      notify('Please select a model')
+      fail('Please select a model')
       return
     }
     try {
-      const saved = await useSettings.getState().update({ llmModel: selectedModel, llmMaxTokens: n })
+      const saved = await useSettings.getState().update({
+        llmProvider: provider,
+        llmBaseUrl: baseUrl,
+        ...(apiKey ? { llmApiKey: apiKey } : {}),
+        llmModel: selectedModel,
+        llmMaxTokens: n
+      })
       setSettings(saved)
+      setApiKey('')
       setHasUnsavedAIChanges(false)
       notify('AI settings saved')
     } catch (err) {
-      notify(cleanError(err))
+      fail(cleanError(err))
     }
   }
 
@@ -162,7 +173,7 @@ export default function SettingsPage() {
       setSection('menu')
       notify('Interface settings saved')
     } catch (err) {
-      notify(cleanError(err))
+      fail(cleanError(err))
     }
   }
 
@@ -173,12 +184,13 @@ export default function SettingsPage() {
       setSection('menu')
       notify('Default settings saved')
     } catch (err) {
-      notify(cleanError(err))
+      fail(cleanError(err))
     }
   }
 
   async function clearKey(): Promise<void> {
-    await useSettings.getState().update({ llmApiKey: '' })
+    if (!window.confirm('Remove the saved API key? The assistant stops working until you add one again.')) return
+    setSettings(await useSettings.getState().update({ llmApiKey: '' }))
     setApiKey('')
     resetModels()
   }
@@ -209,7 +221,15 @@ export default function SettingsPage() {
           {section === 'menu' ? (
             <>
               <div className="mb-8">
-                <Button variant="ghost" size="sm" onClick={() => navigate(-1)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    (!(hasUnsavedAIChanges || hasUnsavedInterfaceChanges || hasUnsavedDefaultsChanges) ||
+                      window.confirm('You have unsaved settings. Leave without saving?')) &&
+                    navigate(-1)
+                  }
+                >
                   <ArrowLeft /> Back
                 </Button>
               </div>
@@ -367,7 +387,9 @@ export default function SettingsPage() {
                     <Field
                       label="API key"
                       hint={
-                        settings?.apiKeySet
+                        settings && !settings.apiKeyPersistent
+                          ? 'This system has no keychain, so the key is kept only until you quit Caddie and is never written to disk.'
+                          : settings?.apiKeySet
                           ? 'Saved securely. Leave blank to keep it.'
                           : active.keyRequired
                             ? 'Required for this provider'
@@ -381,8 +403,11 @@ export default function SettingsPage() {
                             type="password"
                             className="pl-9"
                             value={apiKey}
-                            onChange={(e) => setApiKey(e.target.value)}
-                            placeholder={settings?.apiKeySet ? '••••••••••••  (saved)' : 'Paste key'}
+                            onChange={(e) => {
+                              setApiKey(e.target.value)
+                              setHasUnsavedAIChanges(true)
+                            }}
+                            placeholder={settings?.apiKeySet ? `••••••••••••  (${settings.apiKeyPersistent ? 'saved' : 'kept until you quit'})` : 'Paste key'}
                             autoComplete="off"
                           />
                         </div>
@@ -519,7 +544,7 @@ export default function SettingsPage() {
 
                       {selectedModel && (
                         <div className="mt-6 p-3 bg-ocean-50 rounded-lg border border-ocean-200">
-                          <div className="text-xs font-medium text-ocean-900 mb-3">Model selected: {selectedModel}</div>
+                          <div className="text-xs font-medium text-ocean-700 mb-3">Model selected: {selectedModel}</div>
                           <Field label="Max reply tokens" className="mb-0">
                             <Input
                               type="number"
@@ -531,7 +556,7 @@ export default function SettingsPage() {
                               className="w-40"
                             />
                           </Field>
-                          <p className="mt-2 text-xs text-ocean-700">Updated instantly as you type</p>
+                          <p className="mt-2 text-xs text-ocean-700">The longest reply the model may write. Lower it to cap cost; raise it if replies get cut off.</p>
                         </div>
                       )}
 

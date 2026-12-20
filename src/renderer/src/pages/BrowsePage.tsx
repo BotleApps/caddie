@@ -48,9 +48,14 @@ export default function BrowsePage() {
     const ro = new ResizeObserver(sync)
     ro.observe(el)
     window.addEventListener('resize', sync)
+    // Moving the chat to the other side slides the layout without resizing this host, so re-measure after it settles.
+    window.addEventListener('animationend', sync, true)
+    window.addEventListener('transitionend', sync, true)
     return () => {
       ro.disconnect()
       window.removeEventListener('resize', sync)
+      window.removeEventListener('animationend', sync, true)
+      window.removeEventListener('transitionend', sync, true)
       void window.api.browser.setBounds(null)
     }
   }, [modals, blank])
@@ -95,6 +100,7 @@ export default function BrowsePage() {
             <Globe className="absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-ink-400" />
           )}
           <input
+            aria-label="Address or search"
             value={address}
             onFocus={(e) => {
               setEditing(true)

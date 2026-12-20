@@ -41,7 +41,7 @@ export function BudgetSplit() {
     <section className="rounded-2xl bg-white px-4 py-3.5 shadow-card ring-1 ring-sand-200" aria-label="Budget split">
       <div className="flex items-center gap-2">
         <PiggyBank className="size-4 text-ocean-600" />
-        <h3 className="text-sm font-semibold text-ink-900">Budget split</h3>
+        <h2 className="text-sm font-semibold text-ink-900">Budget split</h2>
         <span className="text-xs text-ink-400">Food and shopping are planned separately</span>
         <Button variant="ghost" size="sm" className="ml-auto h-7 text-xs" onClick={() => openBudgetDialog()}>
           <Pencil /> Edit

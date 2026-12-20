@@ -1,5 +1,5 @@
 import { getApiKey, getSettings } from './db'
-import type { ModelInfo } from '../shared/types'
+import type { ModelInfo, SettingsInput } from '../shared/types'
 
 export interface ToolCall {
   id: string
@@ -57,8 +57,12 @@ async function ensureOk(res: Response, what: string): Promise<void> {
   throw new Error(`${what} failed (${res.status})${body ? `: ${body}` : ''}`)
 }
 
-export async function listModels(): Promise<ModelInfo[]> {
-  const c = config()
+export async function listModels(draft?: Pick<SettingsInput, 'llmProvider' | 'llmBaseUrl' | 'llmApiKey'>): Promise<ModelInfo[]> {
+  const saved = config()
+  const base = (draft?.llmBaseUrl ?? saved.llmBaseUrl).trim().replace(/\/+$/, '')
+  // The saved key is only sent to the endpoint it was saved for, never to a newly typed host.
+  const sameEndpoint = base === saved.llmBaseUrl && (draft?.llmProvider ?? saved.llmProvider) === saved.llmProvider
+  const c = { llmProvider: draft?.llmProvider ?? saved.llmProvider, llmBaseUrl: base, key: draft?.llmApiKey?.trim() || (sameEndpoint ? saved.key : '') }
   const signal = AbortSignal.timeout(10_000)
   if (c.llmProvider === 'anthropic') {
     const res = await fetch(`${anthropicRoot(c.llmBaseUrl)}/v1/models?limit=1000`, { headers: anthropicHeaders(c.key), signal })
@@ -86,7 +90,7 @@ export async function streamChat(messages: LlmMessage[], tools: ToolSpec[], onDe
   if (!c.llmModel) throw new Error('No model selected. Open Settings, load models and pick a default.')
   return c.llmProvider === 'anthropic'
     ? streamAnthropic(c.llmBaseUrl, c.key, c.llmModel, c.llmMaxTokens, messages, tools, onDelta, signal)
-    : streamOpenAI(c.llmBaseUrl, c.key, c.llmModel, messages, tools, onDelta, signal)
+    : streamOpenAI(c.llmBaseUrl, c.key, c.llmModel, c.llmMaxTokens, messages, tools, onDelta, signal)
 }
 
 /** Yields parsed JSON payloads from an SSE `data:` stream. */
@@ -130,21 +134,39 @@ function toOpenAI(messages: LlmMessage[]): unknown[] {
   )
 }
 
+/** OpenAI's own API wants max_completion_tokens (newer models reject max_tokens); compatible servers take max_tokens. */
+const tokenParam = (base: string): string => (/^https:\/\/api\.openai\.com\//.test(base) ? 'max_completion_tokens' : 'max_tokens')
+
 async function streamOpenAI(
   base: string,
   key: string,
   model: string,
+  maxTokens: number,
   messages: LlmMessage[],
   tools: ToolSpec[],
   onDelta: DeltaFn,
   signal: AbortSignal
 ): Promise<ChatResult> {
-  const res = await fetch(`${base}/chat/completions`, {
-    method: 'POST',
-    headers: openaiHeaders(key),
-    signal,
-    body: JSON.stringify({ model, messages: toOpenAI(messages), stream: true, ...(tools.length ? { tools, tool_choice: 'auto' } : {}) })
-  })
+  const param = tokenParam(base)
+  const send = (withLimit: boolean): Promise<Response> =>
+    fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      headers: openaiHeaders(key),
+      signal,
+      body: JSON.stringify({
+        model,
+        messages: toOpenAI(messages),
+        stream: true,
+        ...(withLimit ? { [param]: maxTokens } : {}),
+        ...(tools.length ? { tools, tool_choice: 'auto' } : {})
+      })
+    })
+  let res = await send(true)
+  // Some servers reject the limit (unknown parameter, or above the model's maximum); the reply should not fail over it.
+  if (res.status === 400) {
+    const body = await res.clone().text()
+    if (body.includes(param)) res = await send(false)
+  }
   await ensureOk(res, 'Model request')
 
   let content = ''

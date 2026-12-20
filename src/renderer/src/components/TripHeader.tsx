@@ -117,9 +117,9 @@ export function TripHeader({
       <div className="flex flex-col gap-4 px-6 pt-6 pb-5 @3xl:flex-row @3xl:items-start @3xl:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-display text-[28px] leading-none font-bold tracking-tight text-ink-900">
+            <h2 className="font-display text-[28px] leading-none font-bold tracking-tight text-ink-900">
               {trip.name === 'New trip' ? <span className="text-ink-300">Your trip</span> : trip.name}
-            </h1>
+            </h2>
             <span className="flex items-center gap-1.5 rounded-full bg-ocean-50 px-2.5 py-1 text-xs font-semibold text-ocean-700 ring-1 ring-ocean-100">
               <span className="size-1.5 rounded-full bg-ocean-500" /> Live Plan
             </span>

@@ -70,7 +70,7 @@ export default function BudgetPage() {
 
       <Card className="mt-6 p-6">
         <div className="flex items-baseline justify-between">
-          <h3 className="font-semibold">Where the money goes</h3>
+          <h2 className="font-semibold">Where the money goes</h2>
           {projectedLow !== committed && (
             <p className="text-sm text-ink-500">
               Projected with undecided items:{' '}

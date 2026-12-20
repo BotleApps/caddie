@@ -51,8 +51,14 @@ export function registerIpc(): void {
       exportPdf(tripId, BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? null, scope)
   }
 
+  // Only the app's own UI may call the backend, never a page loaded into some other frame.
+  const devUrl = process.env['ELECTRON_RENDERER_URL']
+  const trusted = (url: string | undefined): boolean => !!url && (devUrl ? url.startsWith(devUrl) : url.startsWith('file://'))
   for (const [channel, fn] of Object.entries(handlers)) {
-    ipcMain.handle(channel, (_event, ...args) => (fn as (...a: unknown[]) => unknown)(...args))
+    ipcMain.handle(channel, (event, ...args) => {
+      if (!trusted(event.senderFrame?.url)) throw new Error(`Blocked ${channel} from an untrusted frame`)
+      return (fn as (...a: unknown[]) => unknown)(...args)
+    })
   }
 
   repo.dataEvents.on('changed', (tripId: string) => broadcast('data:changed', tripId))

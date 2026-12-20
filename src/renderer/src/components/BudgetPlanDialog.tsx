@@ -62,9 +62,12 @@ export function BudgetPlanDialog() {
     if (!valid || !trip) return
     setSaving(true)
     const budgetPlan = Object.fromEntries(parsed.map((p) => [p.kind, { min: p.min, max: p.max }])) as BudgetPlan
-    await window.api.trips.update(trip.id, { budget, currency, budgetPlan })
-    await useTrip.getState().refresh()
-    setSaving(false)
+    try {
+      await window.api.trips.update(trip.id, { budget, currency, budgetPlan })
+      await useTrip.getState().refresh()
+    } finally {
+      setSaving(false)
+    }
     closeBudgetDialog()
     toast.success('Budget saved')
     if (then) askAssistant(then)

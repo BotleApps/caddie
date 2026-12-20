@@ -174,35 +174,59 @@ export async function search(query: string): Promise<unknown> {
 
 const FIND_SCRIPT = (needle: string, mode: 'click' | 'field'): string => `(() => {
   const needle = ${JSON.stringify(needle.toLowerCase())};
+  const blocked = new RegExp(${JSON.stringify(BLOCKED_CLICK.source)}, 'i');
   const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
   const labelOf = (el) => [el.innerText, el.value, el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.getAttribute('name'), el.getAttribute('title'),
     el.id && document.querySelector('label[for="' + CSS.escape(el.id) + '"]')?.innerText].filter(Boolean).join(' ').replace(/\\s+/g, ' ').trim();
+  const secret = (el) => el.type === 'password' || /^cc-|^(new|current)-password$|one-time-code/.test(el.autocomplete || '') || /card.?number|cvv|cvc|security code|expir/i.test(labelOf(el));
+  // The form a control belongs to; without a <form>, the nearest ancestor that also holds a button.
+  const scope = (el) => { if (el.form || el.closest('form')) return el.form || el.closest('form'); let p = el.parentElement; for (let i = 0; p && i < 6; i++, p = p.parentElement) if (p.querySelector('button, [role=button], input[type=submit]')) return p; return null; };
+  const fields = (root) => [...root.querySelectorAll('input, textarea')];
+  const buttons = (root) => [...root.querySelectorAll('button, [role=button], input[type=submit], input[type=button]')];
   const sel = ${mode === 'click' ? `'a, button, [role=button], [role=link], [role=tab], [role=option], input[type=submit], input[type=button], label, summary, li[onclick], div[onclick]'` : `'input:not([type=hidden]):not([type=submit]):not([type=button]), textarea, [contenteditable=true], [role=combobox], [role=searchbox]'`};
   const els = [...document.querySelectorAll(sel)].filter(visible);
   const scored = els.map(el => { const l = labelOf(el).toLowerCase(); return { el, l, s: l === needle ? 3 : l.startsWith(needle) ? 2 : l.includes(needle) ? 1 : 0 }; })
     .filter(x => x.s > 0).sort((a, b) => b.s - a.s || a.l.length - b.l.length);
   const hit = scored[0] || ${mode === 'field' ? 'els.map(el => ({ el, l: labelOf(el) }))[0]' : 'null'};
   if (!hit) return null;
+  const matched = labelOf(hit.el).slice(0, 120);
+  const area = scope(hit.el);
   hit.el.scrollIntoView({ block: 'center' });
-  ${mode === 'click' ? 'hit.el.click();' : 'hit.el.focus(); if (hit.el.select) hit.el.select();'}
-  return { matched: labelOf(hit.el).slice(0, 120) };
+  ${
+    mode === 'click'
+      ? `// Checked before clicking: a booking label, or a submit button in a form that asks for passwords or card details.
+  const submits = hit.el.type === 'submit' || (hit.el.tagName === 'BUTTON' && (hit.el.type || 'submit') === 'submit' && hit.el.form);
+  if (blocked.test(matched) || (submits && area && fields(area).some(secret))) return { matched, blocked: true };
+  hit.el.click();`
+      : `if (secret(hit.el)) return { matched, sensitive: true };
+  // Pressing Enter here would submit a booking or payment step.
+  const booking = !!area && (fields(area).some(secret) || buttons(area).some(b => blocked.test(labelOf(b))));
+  hit.el.focus(); if (hit.el.select) hit.el.select();
+  return { matched, booking };`
+  }
+  return { matched };
 })()`
 
 export async function click(text: string): Promise<unknown> {
   if (BLOCKED_CLICK.test(text)) throw new Error('Refused: the research assistant never books or pays. Ask the user to do this step.')
   const before = wc().getURL()
-  const hit = (await wc().executeJavaScript(FIND_SCRIPT(text, 'click'))) as { matched: string } | null
+  const hit = (await wc().executeJavaScript(FIND_SCRIPT(text, 'click'))) as { matched: string; blocked?: boolean } | null
   if (!hit) return { ok: false, error: `No clickable element matching "${text}"` }
-  if (BLOCKED_CLICK.test(hit.matched)) return { ok: false, error: 'Matched a booking/payment control; not clicking.' }
+  if (hit.blocked) return { ok: false, error: 'Matched a booking/payment control; not clicking. Ask the user to do this step.' }
   await waitForLoad(15_000)
   return { ok: true, clicked: hit.matched, navigated: wc().getURL() !== before, url: wc().getURL(), title: wc().getTitle() }
 }
 
 export async function fill(field: string, value: string, submit: boolean): Promise<unknown> {
   const w = wc()
-  const hit = (await w.executeJavaScript(FIND_SCRIPT(field, 'field'))) as { matched: string } | null
+  const hit = (await w.executeJavaScript(FIND_SCRIPT(field, 'field'))) as { matched: string; sensitive?: boolean; booking?: boolean } | null
   if (!hit) return { ok: false, error: `No input matching "${field}"` }
+  // Web pages are untrusted and may try to talk the agent into entering secrets; refuse in code, not just in the prompt.
+  if (hit.sensitive) return { ok: false, error: 'Refused: that is a password or payment field. Ask the user to fill it in themselves.' }
   await w.insertText(value)
+  if (submit && hit.booking) {
+    return { ok: true, field: hit.matched, url: w.getURL(), submitted: false, note: 'Typed but did not submit: this form books or pays. Ask the user to continue from here.' }
+  }
   if (submit) {
     w.sendInputEvent({ type: 'keyDown', keyCode: 'Return' })
     w.sendInputEvent({ type: 'char', keyCode: '\r' })

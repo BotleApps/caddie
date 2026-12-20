@@ -10,7 +10,7 @@ Caddie is a **layered desktop monolith**: Electron's main process is the applica
 
 | Layer | Technologies | Role |
 | --- | --- | --- |
-| Desktop | Electron 45, Chromium, Node.js (project requires Node >=20) | App window, research browser, OS integration |
+| Desktop | Electron 45, Chromium, Node.js (project requires Node >=22) | App window, research browser, OS integration |
 | Language | TypeScript 7 | Shared contracts, backend, frontend and domain logic |
 | UI | React 19, Tailwind CSS 4, Radix UI | Components, styling and interaction primitives |
 | Navigation and state | React Router 7 (`HashRouter`), Zustand 5 | Routes, trip state, UI state and settings |
@@ -47,7 +47,7 @@ flowchart LR
     PDF[pdf.ts<br/>export]
   end
   PRE["preload/index.ts<br/>window.api"]
-  subgraph R["Renderer (React, context-isolated; sandbox disabled)"]
+  subgraph R["Renderer (React, context-isolated, sandboxed)"]
     UI[React pages and components<br/>Zustand stores]
   end
   RB["Research WebContentsView<br/>partition persist:research"]
@@ -73,7 +73,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | Main | `src/main/` | App lifecycle, SQLite, IPC handlers, LLM calls, assistant loop, research browser, geocoding, PDF export | Full Node access; API keys decrypted here only |
 | Preload | `src/preload/index.ts` | Exposes a typed `window.api` bridge with `contextBridge` | Only the listed channels are reachable |
-| Renderer | `src/renderer/` | React 19 UI, Tailwind 4, Zustand state, routing (HashRouter) | `contextIsolation: true`, `nodeIntegration: false`, `sandbox: false` on the main window |
+| Renderer | `src/renderer/` | React 19 UI, Tailwind 4, Zustand state, routing (HashRouter) | `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`; IPC handlers reject calls from any frame that is not the app's own UI; device/OS permission requests are denied |
 | Research view | `WebContentsView` created in `browser.ts` | Real Chromium page for travel sites | `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, its own persistent session |
 
 ### Window and lifecycle (`src/main/index.ts`)
@@ -307,7 +307,7 @@ Handlers parse tool arguments as JSON, perform selective validation and call rep
 - `LlmMessage` and `ToolSpec` are provider-neutral internal contracts. The OpenAI adapter sends `tool_calls`/tool messages and base64 image data URLs. The Anthropic adapter extracts system text, converts calls/results into `tool_use`/`tool_result` blocks, converts images into base64 source blocks and merges consecutive same-role messages.
 - Requests use native `fetch`, not an OpenAI/Anthropic SDK. A custom SSE parser streams text and assembles partial tool-call JSON. API keys are read in main and sent in provider headers; they are not placed in prompts.
 - Model discovery has a 10-second timeout. Chat requests use the run's abort signal rather than a fixed request timeout. HTTP failures surface to the UI; there is no automatic retry/backoff or provider failover layer.
-- `llmMaxTokens` defaults to 8,192 and is clamped to 256–64,000. It is currently sent as Anthropic `max_tokens`; the OpenAI-compatible request does not apply it. There is no application-level usage/cost accounting.
+- `llmMaxTokens` defaults to 8,192 and is clamped to 256–64,000. It is sent as Anthropic `max_tokens`, as `max_completion_tokens` to `api.openai.com`, and as `max_tokens` to other OpenAI-compatible servers. A 400 that names the parameter triggers one retry without it. There is no application-level usage/cost accounting.
 - Tool calling is required for plan edits. Image/scanned-PDF interpretation also requires a vision-capable model; discovery does not filter models by those capabilities.
 
 ## 8. Research browser (`src/main/browser.ts`)
@@ -319,11 +319,16 @@ Handlers parse tool arguments as JSON, perform selective validation and call rep
   - `web_search` runs a DuckDuckGo HTML search and extracts up to ten titles, URLs and snippets; it falls back to page text when structured results are absent.
   - Page reads return up to 12,000 characters per call, URL/title, image URLs, and optionally up to 60 links. The model generally sees DOM-derived text and metadata, not browser screenshots.
   - `browser_click` clicks an element by its visible text or label.
-  - `browser_fill` matches a field by label/placeholder/name and uses Chromium text input; it can press Enter to submit. Field matching falls back to the first visible input if no label matches.
+  - `browser_fill` matches a field by label/placeholder/name and uses Chromium text input; it can press Enter to submit, except in booking or payment forms (see the guard below). Field matching falls back to the first visible input if no label matches.
   - `browser_open_photo` opens a previously collected photo to find a larger image URL. Browser reads list up to 12 images; option tool schemas allow ten, but the repository stores at most six unique HTTP(S) photo URLs.
   - `browser_scroll` moves the page up or down to load more results.
 - **Automation implementation.** Browser tools use `webContents.executeJavaScript` and Chromium input events, not Playwright or a hosted scraping API. The persistent session lets the user handle login/captcha barriers and then ask the assistant to continue.
-- **Safety guard and gaps.** `BLOCKED_CLICK` checks requested click text before execution for pay, checkout, purchase, book now, reserve now, buy now and similar. However, the DOM matching script clicks the matched element before its returned label is checked, so that second check cannot prevent the click. `browser_fill(..., submit: true)` has no equivalent payment/booking check. These restrictions need hardening before they can be considered a reliable transaction boundary.
+- **Safety guard.** `BLOCKED_CLICK` (pay, checkout, purchase, book now, reserve now, buy now and similar) is checked three times, all in code:
+  - against the requested click text, before anything runs;
+  - inside the page, against the matched element's label, before it is clicked. A submit button in a form that has password or card fields is also refused;
+  - for `browser_fill`: password, `cc-*`, one-time-code, card-number, CVV and expiry fields are never filled. Enter is not pressed when the field's form, or with no `<form>` its nearest ancestor holding a button, has a `BLOCKED_CLICK` button or a secret field. The text is typed and the result says `submitted: false`.
+
+  These are label heuristics, not a complete transaction boundary: a site that labels a payment button with unrelated words can still get past them, so the prompt rule and the user's own review still apply.
 - `agentActive` is set while an agent browser tool runs, so the UI can show that the agent is driving.
 
 ## 9. Geocoding and export
@@ -376,15 +381,15 @@ Caddie uses **React + Tailwind + selected Radix primitives**, with its own compo
 
 | Concern | Mitigation |
 | --- | --- |
-| Renderer access to Node | Context isolation on, Node integration off. Only the typed `window.api` surface is exposed |
+| Renderer access to Node | Chromium sandbox on, context isolation on, Node integration off. Only the typed `window.api` surface is exposed, and every IPC handler checks that the sender frame is the app's own page (`file://` or the dev server URL) |
 | External navigation | Main window and research view guard `will-navigate`; new windows are handled by `setWindowOpenHandler` |
-| API keys | Stored through Electron `safeStorage` as `enc:` values when encryption is available. If unavailable, new keys fall back to `plain:` storage; legacy plain values are also readable. Stored keys are not returned to the renderer; settings expose `apiKeySet` |
+| API keys | Stored through Electron `safeStorage` as `enc:` values when a real keychain is available. Without one (including Linux's `basic_text` backend), the key is held in memory only until the app quits and is never written to disk; Settings shows this (`apiKeyPersistent: false`). Legacy `plain:` values are encrypted on first read, or moved to memory and wiped. Stored keys are not returned to the renderer; settings expose `apiKeySet`. Settings → Connect tries a draft endpoint without saving it, and only sends the saved key to the endpoint it was saved for |
 | Prompt injection from web pages | System prompt marks page text as untrusted. This is instruction-based mitigation, not a separate action-approval/policy engine |
-| Payments and bookings | Prompt forbids transactions and requested click labels are filtered. Matched-label checks happen after clicking, and form submission lacks an equivalent guard; see section 8 |
-| Tool arguments and trip scope | Selected handlers check ownership and values, but TypeScript/tool schemas are not comprehensive runtime validation |
+| Payments and bookings | Prompt forbids transactions. In code: booking/payment clicks are refused before clicking, secret fields are never filled, and Enter is not pressed in booking or payment forms; see section 8 |
+| Tool arguments and trip scope | Handlers check that ids belong to the current trip. `update_trip` only accepts the fields its schema declares, and `add_option`/`update_option` drop ownership fields (`itemId`, `tripId`, `id`, `source`, `edited`, timestamps). Other values are not fully validated at runtime |
 | Data sharing | Persistence is local, but a cloud endpoint receives included plan/conversation/attachment/research context. Location queries, remote images and map/research requests also leave the machine |
 
-The main renderer is context-isolated with Node integration off, but explicitly has `sandbox: false`; context isolation should not be described as Chromium sandboxing. The separate research view is sandboxed, denies permissions other than fullscreen, and prevents downloads. No independent backend action-approval layer or undo transaction spanning an entire AI turn is implemented.
+The main renderer is sandboxed and context-isolated with Node integration off; its preload only requires `electron`, so it runs under the sandbox. The separate research view is sandboxed, denies permissions other than fullscreen, and prevents downloads. No independent backend action-approval layer or undo transaction spanning an entire AI turn is implemented.
 
 ## 12. Testing
 
@@ -405,16 +410,18 @@ Live scripts use a real model and need network access. Run them one at a time.
 - `electron-vite` builds the main, preload and renderer bundles into `out/`. The renderer uses React and Tailwind 4 plugins, with the `@` and `@shared` path aliases.
 - `electron-builder` packages `out/**` and resources; native `.node` modules are unpacked from ASAR. Targets are macOS DMG (arm64/x64), Windows NSIS (x64), and Linux AppImage (x64), exposed through `dist`, `dist:win` and `dist:linux`.
 - `electron-builder --mac --dir` produces `release/mac-arm64/Caddie.app`. `install:mac` re-signs it ad hoc and copies it to `/Applications`.
+- The renderer is minified, and the Map tab (MapLibre and Leaflet) is a separate chunk loaded on demand.
+- `package.json` `overrides` pin patched versions of build-tool dependencies (`tar` 8, `node-gyp` 13, `semver` 7.8, `minimatch` 11) until electron-builder ships them; tar 8 needs Node 22 or newer (CI uses 24). Remove them when upstream catches up. See `docs/REVIEW-2026-12.md` (S8).
 - `postinstall` rebuilds `better-sqlite3` for Electron and runs `scripts/brand-electron.mjs`, which gives the dev binary the Caddie name and icon.
 - `magic-cove/` holds the approved SVG sources and exports. `npm run icon` syncs Midnight desktop icons and the Porcelain interface mark, including Windows ICO and Linux PNGs (`scripts/make-icon.cjs`). `npm run icon:generate` re-renders the SVGs before syncing.
 - `.github/workflows/release.yml` runs on version tags or manual dispatch, builds each platform on its own runner and publishes installers to GitHub Releases. Signing/notarization credentials are optional; builds can be unsigned. See `SIGNING.md` for setup.
 
 ## 14. Known limitations
 
-- Packaging targets macOS, Windows and Linux, but declaring/building targets does not establish feature parity on every platform. Some UI copy and developer helpers remain Mac-oriented. OS encryption availability varies and currently permits plaintext key fallback.
+- Packaging targets macOS, Windows and Linux, but declaring/building targets does not establish feature parity on every platform. Some UI copy and developer helpers remain Mac-oriented. OS keychain availability varies; without one the API key must be re-entered after each restart.
 - Recommendation quality and tool use depend on the chosen model. Tool calling is required for edits; vision is required for screenshots/scanned PDFs. Discovery does not verify those capabilities.
-- Browser transaction guards, form submission, prompt-injection mitigation and runtime input validation need hardening (sections 8 and 11). AI tool updates can bypass renderer overlap checks.
-- Search/per-option limits are prompt guidance; only the 30-iteration loop is a hard execution cap. Context uses count/character limits rather than a complete token budget, and OpenAI-compatible requests do not apply the configured output-token limit.
+- Browser transaction guards are label heuristics; prompt-injection mitigation and full runtime input validation still need hardening (sections 8 and 11). AI tool updates can bypass renderer overlap checks.
+- Search/per-option limits are prompt guidance; only the 30-iteration loop is a hard execution cap. Context uses count/character limits rather than a complete token budget.
 - There is one shared research browser/session. Per-trip cancellation does not isolate concurrent trips' browser state, and stopping an LLM request does not automatically cancel every in-progress browser operation.
 - Booking sites change often. Research may fail on login walls or captchas, and the assistant is designed to hand control back to the user.
 - Prices from web research are estimates unless the user verifies them.

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, session, shell } from 'electron'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { initDb } from './db'
@@ -28,7 +28,7 @@ function createWindow(): void {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false
+      sandbox: true
     }
   })
 
@@ -65,6 +65,8 @@ app.whenReady().then(() => {
     const iconPath = appIconPath()
     if (iconPath) app.dock?.setIcon(iconPath)
   }
+  // The app UI needs no device or OS permissions (camera, location, notifications...).
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, cb) => cb(false))
   initDb(join(app.getPath('userData'), 'wayfinder.db'))
   registerIpc()
   createWindow()

@@ -281,6 +281,8 @@ export interface Settings {
   llmModel: string
   llmMaxTokens: number
   apiKeySet: boolean
+  /** False when the OS has no usable keychain: the key is then kept in memory only, until the app quits. */
+  apiKeyPersistent: boolean
   /** True once a base URL and default model have been saved. */
   aiConfigured: boolean
   uiMode: UiMode

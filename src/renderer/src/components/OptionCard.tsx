@@ -29,7 +29,8 @@ export function OptionCard({
       className={cn(
         'group relative cursor-pointer rounded-xl border bg-white p-3 shadow-card transition hover:border-sand-300 hover:shadow-lift',
         option.selected ? 'border-ocean-200 ring-2 ring-ocean-500/30' : 'border-sand-200',
-        option.status === 'rejected' && 'opacity-60',
+        // Muted without fading the text below readable contrast.
+        option.status === 'rejected' && 'grayscale',
         className
       )}
     >

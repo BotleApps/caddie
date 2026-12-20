@@ -80,9 +80,10 @@ function useExportPdf(trip: Trip): { exporting: boolean; run: (scope?: 'itinerar
 
 export default function TripLayout() {
   const { tripId } = useParams<{ tripId: string }>()
-  const { trip, load, refresh } = useTrip()
+  const { trip, loading, load, refresh } = useTrip()
   const { mode } = useMode()
-  const { tripDialog, setTripDialog } = useUi()
+  const tripDialog = useUi((s) => s.tripDialog)
+  const setTripDialog = useUi((s) => s.setTripDialog)
 
   useEffect(() => {
     if (!tripId) return
@@ -103,7 +104,18 @@ export default function TripLayout() {
     return (
       <div className="flex h-full flex-col">
         <TopBar />
-        <div className="flex flex-1 items-center justify-center text-ink-400">Loading trip…</div>
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 text-ink-400">
+          {loading ? (
+            'Loading trip…'
+          ) : (
+            <>
+              <span>This trip no longer exists.</span>
+              <Link to="/" className="font-semibold text-ocean-700 hover:underline">
+                Back to all trips
+              </Link>
+            </>
+          )}
+        </div>
       </div>
     )
   }
@@ -170,7 +182,7 @@ function AiLayout({ trip }: { trip: Trip }) {
   const setTripDialog = useUi((s) => s.setTripDialog)
   const [layout, setLayout] = useState(loadLayout)
   const [resizing, setResizing] = useState(false)
-  const rowRef = useRef<HTMLDivElement>(null)
+  const rowRef = useRef<HTMLElement>(null)
   const { chatWidth, view, side, sized: userSized } = layout
   const [sliding, setSliding] = useState(false)
   const busy = useUi((s) => s.assistantBusy)
@@ -316,7 +328,9 @@ function AiLayout({ trip }: { trip: Trip }) {
         <ChevronRight className="size-4 shrink-0 text-ink-300" />
         <span className="min-w-0 truncate font-medium text-ink-800">{trip.name === 'New trip' ? 'New trip' : trip.name}</span>
       </TopBar>
-      <div ref={rowRef} className={cn('flex min-h-0 flex-1 pb-3', side === 'left' ? 'pr-3 pl-1' : 'flex-row-reverse pr-1 pl-3')}>
+      {/* The whole chat-and-canvas row is the page's main landmark, so the resize handle sits inside it too. */}
+      <main ref={rowRef} className={cn('flex min-h-0 flex-1 pb-3', side === 'left' ? 'pr-3 pl-1' : 'flex-row-reverse pr-1 pl-3')}>
+        <h1 className="sr-only">{trip.name}</h1>
         {view === 'canvas' && (
           <div className={cn(rail, side === 'left' ? 'mr-3' : 'ml-3')}>
             <Tip content="Open the assistant">
@@ -347,6 +361,8 @@ function AiLayout({ trip }: { trip: Trip }) {
             role="separator"
             aria-orientation="vertical"
             aria-label="Resize chat"
+            aria-valuenow={chatWidth}
+            aria-valuemin={MIN_CHAT}
             tabIndex={0}
             onPointerDown={startResize}
             onDoubleClick={() => setWidth(DEFAULT_CHAT_WIDTH)}
@@ -416,11 +432,11 @@ function AiLayout({ trip }: { trip: Trip }) {
               </div>
             </div>
           </div>
-          <main className="min-h-0 flex-1 overflow-auto">
+          <div className="min-h-0 flex-1 overflow-auto">
             <div key={here} className="h-full animate-fade-in" inert={busy}>
               <Outlet />
             </div>
-          </main>
+          </div>
         </section>
 
         {view === 'chat' && (
@@ -432,16 +448,18 @@ function AiLayout({ trip }: { trip: Trip }) {
             </Tip>
           </div>
         )}
-      </div>
+      </main>
     </div>
   )
 }
 
 /** The conventional layout: every view as a tab, with the assistant as an optional side panel. */
 function ClassicLayout({ trip }: { trip: Trip }) {
-  const { options } = useTrip()
+  const options = useTrip((s) => s.options)
   const { ai } = useMode()
-  const { chatOpen, setChatOpen, setTripDialog } = useUi()
+  const chatOpen = useUi((s) => s.chatOpen)
+  const setChatOpen = useUi((s) => s.setChatOpen)
+  const setTripDialog = useUi((s) => s.setTripDialog)
   const { pathname } = useLocation()
   const agentBrowsing = useAgentBrowsing()
   const pdf = useExportPdf(trip)
@@ -503,7 +521,7 @@ function ClassicLayout({ trip }: { trip: Trip }) {
 
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-y border-sand-200 bg-white px-6 py-1.5 text-xs text-ink-600">
+          <section aria-label="Trip details" className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-y border-sand-200 bg-white px-6 py-1.5 text-xs text-ink-600">
             <span className="flex items-center gap-1">
               <MapPin className="size-3.5 text-ocean-600" />
               {trip.destinations.join(' · ') || <span className="text-ink-400">Add a destination</span>}
@@ -538,8 +556,10 @@ function ClassicLayout({ trip }: { trip: Trip }) {
             <Button variant="outline" size="sm" className="h-7 text-xs" disabled={pdf.exporting} onClick={() => void pdf.run('everything')}>
               <Archive /> Everything PDF
             </Button>
-          </div>
+          </section>
           <main className="min-h-0 flex-1 overflow-auto">
+            {/* One page heading on every tab; the visible trip title is a level-two heading. */}
+            <h1 className="sr-only">{trip.name}</h1>
             <Outlet />
           </main>
         </div>

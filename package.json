@@ -1,7 +1,7 @@
 {
   "name": "my-vacation-assistant",
   "productName": "Caddie",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Local-first, AI-powered vacation planning assistant",
   "license": "Apache-2.0",
   "author": "Siva Kumar Vemula",
@@ -14,7 +14,7 @@
     "url": "https://github.com/BotleApps/caddie/issues"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "main": "./out/main/index.js",
   "private": true,
@@ -152,5 +152,15 @@
         "repo": "caddie"
       }
     ]
+  },
+  "overrides": {
+    "tar": "^8.1.10",
+    "@electron/rebuild": {
+      "node-gyp": "^13.2.0"
+    },
+    "app-builder-lib": {
+      "semver@7": "^7.8.6"
+    },
+    "minimatch@9 || 10": "^11.0.8"
   }
 }

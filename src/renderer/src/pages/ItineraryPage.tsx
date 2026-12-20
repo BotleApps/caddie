@@ -214,7 +214,7 @@ export default function ItineraryPage() {
         )}
       </div>
 
-      <aside className="w-72 shrink-0">
+      <aside aria-label="Not scheduled yet" className="w-72 shrink-0">
         <div className="sticky top-0">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-ink-700">
             <CalendarClock className="size-4" /> Not scheduled yet

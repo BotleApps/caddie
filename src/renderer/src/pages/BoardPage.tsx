@@ -18,7 +18,7 @@ const COLUMN_TINT: Record<OptionStatus, string> = {
 }
 
 function Draggable({ id, children }: { id: string; children: ReactNode }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id })
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id, attributes: { role: 'group', tabIndex: -1 } })
   return (
     <div ref={setNodeRef} {...attributes} {...listeners} className={cn('touch-none', isDragging && 'opacity-30')}>
       {children}
@@ -44,7 +44,7 @@ function Column({ status, children, count, onAdd }: { status: OptionStatus; chil
             {meta.label}
             <span className="rounded-full bg-white/80 px-1.5 text-[11px] font-medium text-ink-500">{count}</span>
           </p>
-          <p className="text-[11px] text-ink-400">{meta.hint}</p>
+          <p className="text-[11px] text-ink-500">{meta.hint}</p>
         </div>
         <Button variant="ghost" size="sm" onClick={onAdd} aria-label={`Add to ${meta.label}`}>
           <Plus /> Add
@@ -103,7 +103,7 @@ export default function BoardPage() {
             })
           ]}
         />
-        <Select className="w-64" value={itemId} onChange={(e) => setItemId(e.target.value)}>
+        <Select aria-label="Filter by need" className="w-64" value={itemId} onChange={(e) => setItemId(e.target.value)}>
           <option value="">All needs</option>
           {visibleItems.map((i) => (
             <option key={i.id} value={i.id}>
@@ -111,11 +111,11 @@ export default function BoardPage() {
             </option>
           ))}
         </Select>
-        <p className="ml-auto text-xs text-ink-400">Drag cards between columns · ★ adds to package</p>
+        <p className="ml-auto text-xs text-ink-500">Drag cards between columns · ★ adds to package</p>
       </div>
 
       {items.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center text-ink-400">Add something to plan on the Plan tab first.</div>
+        <div className="flex flex-1 items-center justify-center text-ink-500">Add something to plan on the Plan tab first.</div>
       ) : (
         <DndContext
           sensors={sensors}
@@ -139,7 +139,7 @@ export default function BoardPage() {
                     </Draggable>
                   ))}
                   {col.length === 0 && (
-                    <div className="rounded-xl border border-dashed border-sand-300 px-3 py-6 text-center text-xs text-ink-400">Drop here</div>
+                    <div className="rounded-xl border border-dashed border-sand-300 px-3 py-6 text-center text-xs text-ink-500">Drop here</div>
                   )}
                 </Column>
               )

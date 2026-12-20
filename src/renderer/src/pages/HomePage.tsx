@@ -6,8 +6,8 @@ import type { AttachmentInput, ModelInfo, Trip } from '@shared/types'
 import { TopBar } from '@/components/TopBar'
 import { BrandMark } from '@/components/BrandMark'
 import { TripDialog } from '@/components/TripDialog'
-import { Button, Card, Tip } from '@/components/ui'
-import { ACCEPT, MAX_ATTACHMENTS, processFile } from '@/lib/attachments'
+import { Button, Card, CardTitle, Tip } from '@/components/ui'
+import { ACCEPT, MAX_ATTACHMENTS, processFile, useAttachmentSlots } from '@/lib/attachments'
 import { cn } from '@/lib/utils'
 import { toast } from '@/lib/toast'
 import { useMode, useSettings } from '@/lib/settings'
@@ -127,20 +127,19 @@ function TripGrid({ trips, remove }: { trips: Trip[] | null; remove: (t: Trip) =
       {trips?.map((trip) => (
         <Card
           key={trip.id}
-          role="button"
-          tabIndex={0}
           onClick={() => navigate(`/trip/${trip.id}`)}
-          onKeyDown={(e) => e.key === 'Enter' && navigate(`/trip/${trip.id}`)}
           className="group cursor-pointer overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lift"
         >
           <div className={`relative h-24 bg-gradient-to-br ${tint(trip.id)} p-5`}>
             <span className="text-[11px] font-semibold tracking-wider text-white/80 uppercase">{trip.tripType}</span>
-            <h3 className="mt-1 line-clamp-2 font-display text-xl leading-tight font-bold text-white">{trip.name}</h3>
+            <h3 className="mt-1 line-clamp-2 font-display text-xl leading-tight font-bold text-white">
+              <CardTitle onOpen={() => navigate(`/trip/${trip.id}`)}>{trip.name}</CardTitle>
+            </h3>
             <Button
               variant="ghost"
               size="icon-sm"
               aria-label="Delete trip"
-              className="absolute top-3 right-3 text-white/70 opacity-0 group-hover:opacity-100 hover:bg-white/15 hover:text-white"
+              className="absolute top-3 right-3 text-white/70 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-white/15 hover:text-white"
               onClick={(e) => {
                 e.stopPropagation()
                 void remove(trip)
@@ -180,6 +179,7 @@ function AiHome({ trips, remove, onManual }: { trips: Trip[] | null; remove: (t:
   const [starting, setStarting] = useState(false)
   const [attachments, setAttachments] = useState<AttachmentInput[]>([])
   const [reading, setReading] = useState(0)
+  const slots = useAttachmentSlots(attachments.length)
   const [attachError, setAttachError] = useState<string | null>(null)
   const [models, setModels] = useState<ModelInfo[]>([])
   const [dragging, setDragging] = useState(false)
@@ -193,19 +193,21 @@ function AiHome({ trips, remove, onManual }: { trips: Trip[] | null; remove: (t:
   }, [])
 
   async function addFiles(files: File[]): Promise<void> {
-    const room = MAX_ATTACHMENTS - attachments.length
-    if (files.length > room) setAttachError(`You can attach up to ${MAX_ATTACHMENTS} files at a time.`)
-    const picked = files.slice(0, Math.max(room, 0))
+    const picked = files.slice(0, slots.claim(files.length))
+    if (picked.length < files.length) setAttachError(`You can attach up to ${MAX_ATTACHMENTS} files at a time.`)
     if (!picked.length) return
-    setAttachError(null)
+    if (picked.length === files.length) setAttachError(null)
     setReading((n) => n + picked.length)
     for (const file of picked) {
+      let ok = false
       try {
         const processed = await processFile(file)
         setAttachments((a) => [...a, processed])
+        ok = true
       } catch (err) {
         setAttachError(err instanceof Error ? err.message : String(err))
       } finally {
+        slots.release(ok)
         setReading((n) => n - 1)
       }
     }
@@ -215,11 +217,15 @@ function AiHome({ trips, remove, onManual }: { trips: Trip[] | null; remove: (t:
     if (!canStart) return
     const t = text.trim() || 'Plan a trip from the attached files'
     setStarting(true)
-    const trip = await window.api.trips.create({ name: 'New trip' }, [])
-    // Load it before navigating so the trip screen and the first message appear immediately.
-    await useTrip.getState().load(trip.id)
-    askAssistant(t, attachments)
-    navigate(`/trip/${trip.id}`)
+    try {
+      const trip = await window.api.trips.create({ name: 'New trip' }, [])
+      // Load it before navigating so the trip screen and the first message appear immediately.
+      await useTrip.getState().load(trip.id)
+      askAssistant(t, attachments)
+      navigate(`/trip/${trip.id}`)
+    } finally {
+      setStarting(false)
+    }
   }
 
   return (
@@ -299,7 +305,7 @@ function AiHome({ trips, remove, onManual }: { trips: Trip[] | null; remove: (t:
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault()
                     void start()
                   }
@@ -384,24 +390,23 @@ function AiHome({ trips, remove, onManual }: { trips: Trip[] | null; remove: (t:
                   {trips.slice(0, 6).map((trip) => (
                     <div
                       key={trip.id}
-                      role="button"
-                      tabIndex={0}
                       onClick={() => navigate(`/trip/${trip.id}`)}
-                      onKeyDown={(e) => e.key === 'Enter' && navigate(`/trip/${trip.id}`)}
                       className="group flex cursor-pointer items-center gap-3 rounded-2xl border border-sand-200 bg-white/80 p-3 shadow-card transition hover:-translate-y-px hover:shadow-lift"
                     >
                       <span className={`flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${tint(trip.id)} font-display text-lg font-bold text-white`}>
                         {(trip.destinations[0] ?? trip.name).charAt(0).toUpperCase()}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold text-ink-900">{trip.name}</span>
+                        <CardTitle onOpen={() => navigate(`/trip/${trip.id}`)} className="block w-full truncate text-sm font-semibold text-ink-900">
+                          {trip.name}
+                        </CardTitle>
                         <span className="block truncate text-xs text-ink-500">
                           {[trip.destinations.join(' · '), trip.startDate ? formatDateRange(trip.startDate, trip.endDate) : ''].filter(Boolean).join(' · ') || 'Just started'}
                         </span>
                       </span>
                       <button
                         aria-label="Delete trip"
-                        className="rounded-md p-1.5 text-ink-300 opacity-0 transition group-hover:opacity-100 hover:bg-sand-200 hover:text-coral-600"
+                        className="rounded-md p-1.5 text-ink-300 opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 hover:bg-sand-200 hover:text-coral-600"
                         onClick={(e) => {
                           e.stopPropagation()
                           void remove(trip)
