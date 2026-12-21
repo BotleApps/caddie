@@ -34,23 +34,48 @@ Most AI travel tools hand you a wall of text: *"Day 1: Visit the beach."* You st
 | Cloud-hosted, account required | **100% local-first SQLite** — works with Claude, OpenAI, free local Ollama, or **no AI at all** |
 | Stops once you have an itinerary | **Prepare tab** with trip brief, local passes/discounts, packing checklist & one-click PDF |
 
-![The Trip view: a complete Goa package with live budget, legs, stays and activities](docs/media/trip.png)
+![From a single prompt to a structured Goa trip: live AI planning, stay comparison, budget and itinerary](docs/media/hero-demo.gif)
+
+*Animated demos and screenshots show Caddie with illustrative demo data; prices are not live quotes.*
 
 ---
 
 ## 🎬 See It in Action
 
-[**▶ Watch the 40-second app walkthrough**](docs/media/walkthrough.mp4) — a silent tour of planning, comparison, preparation, itinerary, budget, map, and the decision board.
+### Compare options side by side & track live party-aware budgets
 
-*Screenshots and video show the current app with illustrative demo data; prices are not live quotes.*
+Weigh stays, flights, and activities by your own priorities — every pick immediately updates the package total, per-person fare, and remaining budget.
 
-| Compare options with your own weights | Packing and preparation checklist |
+![Compare options and live budget](docs/media/compare-budget.gif)
+
+### Day-by-day itinerary, packing checklist, interactive map & decision board
+
+Move seamlessly from a timed daily schedule to a checkable packing list, an interactive route map, and a full Classic kanban board.
+
+![Itinerary, Prepare checklist, Map, and Classic Decision Board](docs/media/itinerary-prepare.gif)
+
+### Smooth first-run onboarding (AI or Classic — Keychain only when needed)
+
+Pick your default currency and home base, connect Gemini (free tier), local Ollama/LM Studio, Claude, or OpenAI — or skip AI completely in Classic mode.
+
+![Splash screen and 3-step guided onboarding](docs/media/onboarding.gif)
+
+<details>
+<summary><strong>📸 View full-resolution static screenshots & HD MP4 walkthrough</strong></summary>
+
+| Trip workspace | Compare options with your own weights |
 | :---: | :---: |
-| ![Compare view](docs/media/compare.png) | ![Prepare tab](docs/media/prepare.png) |
-| **Day-by-day timeline with meals & clash checks** | **Full route plotted on a map** |
-| ![Itinerary view](docs/media/itinerary.png) | ![Map view](docs/media/map.png) |
-| **Live, party-aware budget** | **Drag-and-drop decision board** |
-| ![Budget view](docs/media/budget.png) | ![Board view](docs/media/board.png) |
+| ![Trip view](docs/media/trip.png) | ![Compare view](docs/media/compare.png) |
+| **Packing and preparation checklist** | **Day-by-day timeline with meals & clash checks** |
+| ![Prepare tab](docs/media/prepare.png) | ![Itinerary view](docs/media/itinerary.png) |
+| **Full route plotted on a map** | **Live, party-aware budget** |
+| ![Map view](docs/media/map.png) | ![Budget view](docs/media/budget.png) |
+| **Drag-and-drop decision board** | **AI home screen** |
+| ![Board view](docs/media/board.png) | ![Home screen](docs/media/home.png) |
+
+Prefer a single file? [Download the HD MP4 walkthrough](docs/media/walkthrough.mp4).
+
+</details>
 
 ---
 
@@ -77,11 +102,11 @@ Grab the latest installer from the [**Releases page**](https://github.com/BotleA
 | **Linux** | `.AppImage` | Make executable (`chmod +x`) and run |
 
 <details>
-<summary><strong>Seeing a first-launch security warning? (macOS / Windows)</strong></summary>
+<summary><strong>Seeing a security warning on Windows or unsigned builds?</strong></summary>
 
-Because the installers are not yet signed with a paid developer certificate, your OS may show an "unidentified developer" or "Windows protected your PC" warning. This is expected for unsigned open-source releases:
-* **macOS:** Right-click the app → **Open** → **Open** again (or *System Settings → Privacy & Security → Open Anyway*).
+macOS `.dmg` releases from GitHub Actions are signed and notarized when signing credentials are configured. Windows `.exe` installers are currently unsigned, so Windows may show a "Windows protected your PC" warning:
 * **Windows:** Click **More info** → **Run anyway**.
+* **Unsigned macOS local builds:** Right-click the app → **Open** → **Open** again (or *System Settings → Privacy & Security → Open Anyway*).
 
 </details>
 
@@ -169,6 +194,7 @@ npm run dev
 | `npm run typecheck` | Type-check the main and renderer code |
 | `npm run smoke` | Build, then run the end-to-end smoke test against a mock LLM |
 | `npm run screenshots` | Refresh the README screenshots using an isolated demo trip |
+| `npm run gifs` | Record the animated README GIFs from the live app (requires FFmpeg) |
 | `npm run demo` | Refresh screenshots and record an MP4 walkthrough (requires FFmpeg) |
 | `npm run dist` | Build the macOS `.dmg` installer into `release/` |
 | `npm run dist:win` | Build the Windows `.exe` installer (run on Windows) |
