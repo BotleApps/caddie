@@ -29,6 +29,7 @@
     "smoke": "electron-vite build && node scripts/smoke.mjs",
     "screenshots": "electron-vite build && node scripts/screenshots.mjs",
     "demo": "electron-vite build && node scripts/screenshots.mjs --video",
+    "gifs": "electron-vite build && node scripts/record-readme-gifs.mjs",
     "console": "node dev-console/server.cjs",
     "icon": "node scripts/make-icon.cjs",
     "icon:generate": "python3 magic-cove/export.py && node scripts/make-icon.cjs",
